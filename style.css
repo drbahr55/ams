@@ -285,3 +285,15 @@ textarea{resize:vertical;min-height:88px;line-height:1.6}
   .modal .box{max-height:92vh;padding:18px;border-radius:18px}
   .exec-hero{border-radius:18px}
 }
+
+/* ---- polish refinements ---- */
+.ams-cards{grid-template-columns:repeat(auto-fill,minmax(285px,1fr));gap:14px}
+.ams-cards .ams-card b{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.ams-cards .ams-card .ams-row{align-items:flex-start}
+.ams-cards .ams-card .ams-badge{margin-inline-start:auto}
+.ams-form2 .ams-btn{grid-column:1/-1;width:100%;margin-top:2px}
+.ams-side nav button.on{background:linear-gradient(90deg,rgba(245,196,81,.14),rgba(245,196,81,.03));box-shadow:inset 0 0 0 1px rgba(245,196,81,.16)}
+.ams-side nav button.on:hover{background:linear-gradient(90deg,rgba(245,196,81,.20),rgba(245,196,81,.05))}
+.ams-filters select,.ams-filters input{min-height:46px}
+.ams-demoacc p{font-size:13px}
+@media (max-width:800px){.ams-cards{grid-template-columns:1fr}}
