@@ -44,7 +44,7 @@ function loginView(err = '') {
  <form class="ams-form1" id="lf"><label>اسم المستخدم<input id="u" autocomplete="username" autocapitalize="none" required></label><label>كلمة المرور<input id="p" type="password" autocomplete="current-password" required></label>${err ? `<div class="ams-err">${esc(err)}</div>` : ''}<button class="ams-btn" id="lb">دخول</button></form></div></div>`;
  $('#lf').onsubmit = async (e) => { e.preventDefault(); $('#lb').disabled = true; const u = $('#u').value.trim().toLowerCase(); const { error } = await sb.auth.signInWithPassword({ email: u.includes('@') ? u : u + '@ams.local', password: $('#p').value }); if (error) return loginView('اسم المستخدم أو كلمة المرور غير صحيحة'); boot(); };
 }
-const NAV = () => { const r = S.me.role; const n = [['dash', '📊', 'الرئيسية'], ['vehicles', '🚑', 'السيارات'], ['sites', '📍', 'الريجات'], ['faults', '🛠️', 'الأعطال']]; if (KIND[r] || r === 'gm') n.splice(3, 0, ['inspect', '✅', 'الفحص']); if (MANAGES[r]) n.push(['staff', '👥', 'الفريق']); return n; };
+const NAV = () => { const r = S.me.role; const n = [['dash', '📊', 'الرئيسية'], ['vehicles', '🚑', 'السيارات'], ['sites', '📍', 'الريجات'], ['faults', '🛠️', 'الأعطال']]; if (KIND[r] || r === 'gm') n.splice(3, 0, ['inspect', '✅', 'الفحص']); if (MANAGES[r]) n.push(['staff', '👥', 'الفريق']); if (['gm', 'ceo'].includes(r)) n.push(['team', '👤', 'الموظفون']); return n; };
 function render() {
  const nav = NAV(); const m = S.me;
  $('#app').innerHTML = `<div class="ams-app"><aside class="ams-side"><div class="ams-logo"><img src="logo.png"></div><div class="ams-sys">AMS<small>نظام إدارة الإسعاف</small></div><nav>${nav.map(([k, i, t]) => `<button data-p="${k}" class="${S.page === k ? 'on' : ''}">${i} ${t}</button>`).join('')}</nav>
@@ -53,7 +53,7 @@ function render() {
  <nav class="ams-tabs">${nav.map(([k, i, t]) => `<button data-p="${k}" class="${S.page === k ? 'on' : ''}"><span>${i}</span>${t}</button>`).join('')}</nav></div>`;
  document.querySelectorAll('[data-p]').forEach((b) => b.onclick = () => { S.page = b.dataset.p; S.vid = null; render(); });
  const lo = async () => { await sb.auth.signOut(); S.me = null; loginView(); }; $('#out').onclick = lo; $('#out2').onclick = lo;
- const v = $('#view'); ({ dash, vehicles: vehiclesV, sites: sitesV, faults: faultsV, inspect: inspectV, staff: staffV }[S.page])(v);
+ const v = $('#view'); ({ dash, vehicles: vehiclesV, sites: sitesV, faults: faultsV, inspect: inspectV, staff: staffV, team: teamV }[S.page])(v);
 }
 function dash(v) {
  if (['gm', 'ceo'].includes(S.me.role)) return execDash(v);
@@ -188,6 +188,46 @@ function inspectV(v) {
   const { error } = await sb.from('inspections').insert({ vehicle_id: S.ivSel, kind, items: ans, result: c.status, notes: ($('#nt').value || '') }); if (error) { $('#sub').disabled = false; return toast('تعذر الحفظ: ' + error.message); }
   S.ans = {}; S.ivSel = ''; toast('تم حفظ الفحص'); await loadAll(); S.page = 'vehicles'; render(); };
 }
+function teamV(v) {
+ const all = S.staff || [];
+ const isMgr = (p) => ['gm', 'ceo', 'doctors', 'nursing', 'maint', 'movement'].includes(p.role);
+ const cur = S.teamTab || 'all', q = (S.teamQ || '').toLowerCase();
+ const cnt = (r) => all.filter((p) => p.role === r).length;
+ const canEdit = S.me.role === 'gm';
+ const list = all.filter((p) => {
+  if (cur === 'mgr') { if (!isMgr(p)) return false; } else if (cur !== 'all' && p.role !== cur) return false;
+  return !q || ((p.full_name || '') + ' ' + (p.username || '')).toLowerCase().includes(q);
+ }).sort((a, b) => String(a.full_name || '').localeCompare(String(b.full_name || ''), 'ar'));
+ const tabs = [['all', 'الكل'], ['doctor', 'الأطباء'], ['nurse', 'التمريض'], ['driver', 'السائقين'], ['mgr', 'الإدارة']];
+ v.innerHTML = `<h2 class="ams-h">الموظفون (${all.length})</h2>
+ <div class="team-chips">
+  <div class="team-chip">👨‍⚕️ الأطباء <b>${cnt('doctor')}</b></div>
+  <div class="team-chip">💉 التمريض <b>${cnt('nurse')}</b></div>
+  <div class="team-chip">🚑 السائقون <b>${cnt('driver')}</b></div>
+  <div class="team-chip">🗂️ الإدارة <b>${all.filter(isMgr).length}</b></div>
+ </div>
+ <div class="team-tabs">${tabs.map(([k, t]) => `<button data-t="${k}" class="${cur === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+ <div class="ams-filters" style="grid-template-columns:1fr"><input id="tq" placeholder="بحث بالاسم أو اسم المستخدم" value="${esc(S.teamQ || '')}"></div>
+ ${canEdit ? `<div class="ams-card"><h3>إضافة مستخدم جديد</h3><div class="ams-form2">
+   <label>الوظيفة<select id="nr"><option value="doctor">طبيب</option><option value="nurse">ممرض</option><option value="driver">سائق</option></select></label>
+   <label>الاسم<input id="nn" placeholder="اسم الموظف"></label>
+   <label>الريج<select id="ns"><option value="">بدون ريج</option>${S.sites.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></label>
+   <button class="ams-btn" id="na">إنشاء الحساب</button></div>
+   <p class="muted">اسم المستخدم وكلمة المرور يظهران مرة واحدة بعد الإنشاء، سلمهما للموظف.</p></div>` : ''}
+ <div class="ams-cards">${list.map((p) => `<div class="ams-card"><div class="ams-row"><b>${esc(p.full_name || p.username)}</b><span class="ams-badge ams-pend">${ROLE[p.role] || p.role}</span></div>
+   <p class="muted">اسم المستخدم: <span class="ams-code">${esc(p.username || '')}</span></p>
+   <p class="muted">📍 ${esc(p.site_id ? siteName(p.site_id) : 'بدون ريج')}</p>
+   ${canEdit && !isMgr(p) ? `<div class="ams-row" style="margin-top:6px"><select data-pa="${p.id}" style="max-width:200px;font:inherit;padding:8px;border:1px solid #c8d5ea;border-radius:10px"><option value="">بدون ريج</option>${S.sites.map((s) => `<option value="${s.id}" ${p.site_id === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select><button class="ams-btn sm ghost" data-rp="${p.id}">كلمة مرور جديدة</button></div>` : ''}
+ </div>`).join('') || '<div class="ams-card muted">لا يوجد أحد في هذا القسم</div>'}</div>`;
+ v.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { S.teamTab = b.dataset.t; teamV(v); });
+ $('#tq').oninput = (e) => { S.teamQ = e.target.value; const p = e.target.selectionStart; teamV(v); const n = $('#tq'); n.focus(); n.setSelectionRange(p, p); };
+ v.querySelectorAll('[data-pa]').forEach((s) => s.onchange = async () => { const { error } = await sb.from('profiles').update({ site_id: s.value || null }).eq('id', s.dataset.pa); if (error) return toast(error.message); toast('تم تحديث الريج'); await loadAll(); teamV(v); });
+ const call = async (body) => { const { data: { session } } = await sb.auth.getSession(); const r = await fetch(URL_ + '/functions/v1/manage-staff', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify(body) }); const j = await r.json(); if (!r.ok) throw new Error(j.error || 'خطأ'); return j; };
+ const show = (j) => modal(`<h3>تم إنشاء الحساب</h3><p>اسم المستخدم:</p><div class="pw">${esc(j.username)}</div><p>كلمة المرور (تظهر مرة واحدة):</p><div class="pw">${esc(j.password)}</div><p class="muted">سلمهما للموظف الآن.</p><button class="ams-btn" data-close="1">تم</button>`);
+ if ($('#na')) $('#na').onclick = async () => { const n = $('#nn').value.trim(); if (!n) return toast('اكتب الاسم'); $('#na').disabled = true; try { show(await call({ action: 'create', role: $('#nr').value, full_name: n, site_id: $('#ns').value || null })); await loadAll(); teamV(v); } catch (e) { toast(e.message); $('#na').disabled = false; } };
+ v.querySelectorAll('[data-rp]').forEach((b) => b.onclick = async () => { if (!confirm('إعادة تعيين كلمة المرور؟')) return; try { show(await call({ action: 'reset_password', user_id: b.dataset.rp })); } catch (e) { toast(e.message); } });
+}
+
 function staffV(v) {
  const roles = MANAGES[S.me.role]; const f = S.siteSel; const mine = S.staff.filter((p) => roles.includes(p.role));
  v.innerHTML = `<h2 class="ams-h">الفريق (${mine.length})</h2><div class="ams-card"><h3>إضافة فرد جديد</h3><div class="ams-form2">${roles.length > 1 ? `<label>الوظيفة<select id="nr">${roles.map((r) => `<option value="${r}">${ROLE[r]}</option>`).join('')}</select></label>` : ''}<label>الاسم<input id="nn" placeholder="اسم الفرد"></label><label>الريج<select id="ns"><option value="">بدون ريج</option>${S.sites.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></label><button class="ams-btn" id="na">إنشاء حساب</button></div><p class="muted">اسم المستخدم وكلمة المرور تظهر مرة واحدة بعد الإنشاء، سلمها للفرد.</p></div>
