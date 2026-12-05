@@ -116,3 +116,6 @@ div.kpi { cursor: default; } .kpi b { font-size: 30px; } .kpi span { font-size: 
  .exec-kpis{grid-template-columns:repeat(2,1fr)}.exec-kpis .kpi b{font-size:28px}
  .exec-bar-row{grid-template-columns:80px 1fr 34px}.exec-role .row{grid-template-columns:96px 1fr 34px}
 }
+.exec-list li .ai{font-size:16px;line-height:1}
+.exec-list li .at{flex:1;min-width:0}
+.exec-mgr{font-size:13px;color:#5b6e8c;margin:10px 0 0;line-height:1.8}
