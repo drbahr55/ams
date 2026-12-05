@@ -119,3 +119,9 @@ div.kpi { cursor: default; } .kpi b { font-size: 30px; } .kpi span { font-size: 
 .exec-list li .ai{font-size:16px;line-height:1}
 .exec-list li .at{flex:1;min-width:0}
 .exec-mgr{font-size:13px;color:#5b6e8c;margin:10px 0 0;line-height:1.8}
+.team-chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.team-chip{background:#fff;border-radius:12px;padding:8px 12px;font-size:13px;box-shadow:0 1px 3px rgba(11,44,102,.08)}
+.team-chip b{font-size:16px;margin-inline-start:4px}
+.team-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.team-tabs button{background:#e8efff;color:#0b2c66;border:0;border-radius:999px;padding:9px 15px;font:inherit;font-weight:700;cursor:pointer}
+.team-tabs button.on{background:#0b2c66;color:#fff}
