@@ -81,15 +81,15 @@ function execDash(v) {
  const today = new Date().toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
  const bar = (a, b, cls) => `<div class="pbar ${cls || ''}"><i style="width:${b ? Math.max(2, Math.round(a / b * 100)) : 0}%"></i></div>`;
  const alerts = [];
- if (unassigned) alerts.push(`🚫 <b>${unassigned}</b> سيارة غير موزعة على ريج`);
- if (noPlate) alerts.push(`🔖 <b>${noPlate}</b> سيارة بدون لوحة مسجلة`);
- if (stale) alerts.push(`📝 <b>${stale}</b> سيارة على ريج بدون فحص خلال 30 يوم`);
- if (majors) alerts.push(`⛔ <b>${majors}</b> عطل جسيم مفتوح`);
- const emptyRigs = rows.filter((r) => !r.n).length; if (emptyRigs) alerts.push(`📍 <b>${emptyRigs}</b> ريج بدون سيارات`);
- const noTeam = rows.filter((r) => !r.nurse && !r.doctor && !r.driver).length; if (noTeam) alerts.push(`👥 <b>${noTeam}</b> ريج بدون فريق مسجل`);
+ if (unassigned) alerts.push(['🚫', `<b>${unassigned}</b> سيارة غير موزعة على ريج`]);
+ if (noPlate) alerts.push(['🔖', `<b>${noPlate}</b> سيارة بدون لوحة مسجلة`]);
+ if (stale) alerts.push(['📝', `<b>${stale}</b> سيارة على ريج بدون فحص خلال 30 يوم`]);
+ if (majors) alerts.push(['⛔', `<b>${majors}</b> عطل جسيم مفتوح`]);
+ const emptyRigs = rows.filter((r) => !r.n).length; if (emptyRigs) alerts.push(['📍', `<b>${emptyRigs}</b> ريج بدون سيارات`]);
+ const noTeam = rows.filter((r) => !r.nurse && !r.doctor && !r.driver).length; if (noTeam) alerts.push(['👥', `<b>${noTeam}</b> ريج بدون فريق مسجل`]);
  const maxRole = Math.max(1, cnt('nurse'), cnt('doctor'), cnt('driver'));
  v.innerHTML = `
- <div class="exec-hero"><div><h2>لوحة مدير عام الشركة</h2><p>${today}</p></div><div class="exec-score"><b>${pct}%</b><small>جاهزية الأسطول</small></div></div>
+ <div class="exec-hero"><div><h2>لوحة ${ROLE[S.me.role]}</h2><p>${today}</p></div><div class="exec-score"><b>${pct}%</b><small>جاهزية الأسطول</small></div></div>
  <div class="exec-kpis">
   <div class="kpi k-navy"><b>${total}</b><span>إجمالي السيارات</span></div>
   <div class="kpi k-green"><b>${ready}</b><span>جاهزة للتشغيل</span></div>
@@ -111,9 +111,9 @@ function execDash(v) {
  </div>
  <div class="ams-grid2">
   <div class="ams-card"><h3>التغطية البشرية</h3><div class="exec-role">
-  ${[['nurse', 'ممرضين', maxRole], ['doctor', 'أطباء', maxRole], ['driver', 'سائقين', maxRole], ['nursing', 'مدير التمريض', 1], ['doctors', 'مدير الأطباء', 1], ['movement', 'مدير الحركة', 1], ['maint', 'مدير الصيانة', 1], ['gm', 'المدير العام', 1], ['ceo', 'مدير عام الشركة', 1]].map(([r, t, mx]) => `<div class="row"><span>${t}</span>${bar(cnt(r), mx)}<b>${cnt(r)}</b></div>`).join('')}
-  </div><p class="muted">فريق بدون ريج: ${staff.filter((p) => ['nurse', 'doctor', 'driver'].includes(p.role) && !p.site_id).length}</p></div>
-  <div class="ams-card"><h3>تنبيهات تحتاج قرار</h3><ul class="exec-list">${alerts.map((a) => `<li>${a}</li>`).join('') || '<li class="muted">كل حاجة مظبوطة</li>'}</ul></div>
+  ${[['nurse', 'ممرضين'], ['doctor', 'أطباء'], ['driver', 'سائقين']].map(([r, t]) => `<div class="row"><span>${t}</span>${bar(cnt(r), maxRole)}<b>${cnt(r)}</b></div>`).join('')}
+  </div><p class="exec-mgr">الإدارة: ${['gm', 'ceo', 'nursing', 'doctors', 'movement', 'maint'].map((r) => `${ROLE[r]} ${cnt(r)}`).join(' · ')}</p><p class="muted">فريق بدون ريج: ${staff.filter((p) => ['nurse', 'doctor', 'driver'].includes(p.role) && !p.site_id).length}</p></div>
+  <div class="ams-card"><h3>تنبيهات تحتاج قرار</h3><ul class="exec-list">${alerts.map(([ic, tx]) => `<li><span class="ai">${ic}</span><span class="at">${tx}</span></li>`).join('') || '<li class="muted">كل حاجة مظبوطة</li>'}</ul></div>
  </div>`;
 }
 
