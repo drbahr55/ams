@@ -16,7 +16,7 @@ const KIND = { nurse: ['nursing', ['meds', 'supplies', 'interior']], doctor: ['m
 const KIND_AR = { nursing: 'تمريض', medical: 'طبي', maintenance: 'صيانة', movement: 'حركة' };
 const MANAGES = { nursing: ['nurse'], doctors: ['doctor'], movement: ['driver'], gm: ['nurse', 'doctor', 'driver'] };
 const EDIT_V = ['gm', 'maint', 'movement'], FAULT_ROLES = ['gm', 'maint', 'movement', 'doctors', 'nursing', 'nurse', 'doctor', 'driver'];
-const S = { page: 'dash', me: null, sites: [], vehicles: [], faults: [], insp: [], staff: [], vid: null, f: { q: '', site: '', st: '' }, siteSel: '' };
+const S = { page: 'dash', me: null, sites: [], vehicles: [], faults: [], insp: [], staff: [], cases: [], vid: null, f: { q: '', site: '', st: '' }, siteSel: '', caseQ: '', caseFilter: 'all', caseYear: null };
 const $ = (s) => document.querySelector(s), esc = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const badge = (s) => `<span class="ams-badge ams-${ST[s]?.[1]}">${ST[s]?.[0] ?? s}</span>`;
 const siteName = (id) => S.sites.find((s) => s.id === id)?.name ?? 'بدون موقع';
@@ -29,6 +29,7 @@ async function loadAll() {
  S.sites = (s.data || []).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
  S.vehicles = (v.data || []).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
  S.faults = f.data || []; S.insp = i.data || [];
+ if (['gm', 'ceo', 'doctors', 'nursing', 'nurse', 'doctor'].includes(S.me.role)) { const c = await sb.from('cases').select('*').order('created_at', { ascending: false }).limit(1000); S.cases = c.data || []; } else { S.cases = []; }
  if (['gm', 'ceo'].includes(S.me.role)) { const p = await sb.from('profiles').select('*').order('username'); S.staff = (p.data || []).sort((a, b) => a.username.localeCompare(b.username, 'en', { numeric: true })); }
  else if ((MANAGES[S.me.role] || []).length) { const p = await sb.from('profiles').select('*').in('role', MANAGES[S.me.role]).order('username'); S.staff = (p.data || []).sort((a, b) => a.username.localeCompare(b.username, 'en', { numeric: true })); }
 }
@@ -44,7 +45,7 @@ function loginView(err = '') {
  <form class="ams-form1" id="lf"><label>اسم المستخدم<input id="u" autocomplete="username" autocapitalize="none" required></label><label>كلمة المرور<input id="p" type="password" autocomplete="current-password" required></label>${err ? `<div class="ams-err">${esc(err)}</div>` : ''}<button class="ams-btn" id="lb">دخول</button></form></div></div>`;
  $('#lf').onsubmit = async (e) => { e.preventDefault(); $('#lb').disabled = true; const u = $('#u').value.trim().toLowerCase(); const { error } = await sb.auth.signInWithPassword({ email: u.includes('@') ? u : u + '@ams.local', password: $('#p').value }); if (error) return loginView('اسم المستخدم أو كلمة المرور غير صحيحة'); boot(); };
 }
-const NAV = () => { const r = S.me.role; const n = [['dash', '📊', 'الرئيسية'], ['vehicles', '🚑', 'السيارات'], ['sites', '📍', 'الريجات'], ['faults', '🛠️', 'الأعطال']]; if (KIND[r] || r === 'gm') n.splice(3, 0, ['inspect', '✅', 'الفحص']); if (MANAGES[r]) n.push(['staff', '👥', 'الفريق']); if (['gm', 'ceo'].includes(r)) n.push(['team', '👤', 'الموظفون']); return n; };
+const NAV = () => { const r = S.me.role; const n = [['dash', '📊', 'الرئيسية'], ['vehicles', '🚑', 'السيارات'], ['sites', '📍', 'الريجات'], ['faults', '🛠️', 'الأعطال']]; if (KIND[r] || r === 'gm') n.splice(3, 0, ['inspect', '✅', 'الفحص']); if (MANAGES[r]) n.push(['staff', '👥', 'الفريق']); if (['gm', 'ceo'].includes(r)) n.push(['team', '👤', 'الموظفون']); if (['gm', 'ceo', 'doctors', 'nursing', 'nurse', 'doctor'].includes(r)) n.push(['cases', '🩺', 'الحالات']); return n; };
 function render() {
  const nav = NAV(); const m = S.me;
  $('#app').innerHTML = `<div class="ams-app"><aside class="ams-side"><div class="ams-logo"><img src="logo.png"></div><div class="ams-sys">AMS<small>نظام إدارة الإسعاف</small></div><nav>${nav.map(([k, i, t]) => `<button data-p="${k}" class="${S.page === k ? 'on' : ''}">${i} ${t}</button>`).join('')}</nav>
@@ -53,7 +54,7 @@ function render() {
  <nav class="ams-tabs">${nav.map(([k, i, t]) => `<button data-p="${k}" class="${S.page === k ? 'on' : ''}"><span>${i}</span>${t}</button>`).join('')}</nav></div>`;
  document.querySelectorAll('[data-p]').forEach((b) => b.onclick = () => { S.page = b.dataset.p; S.vid = null; render(); });
  const lo = async () => { await sb.auth.signOut(); S.me = null; loginView(); }; $('#out').onclick = lo; $('#out2').onclick = lo;
- const v = $('#view'); ({ dash, vehicles: vehiclesV, sites: sitesV, faults: faultsV, inspect: inspectV, staff: staffV, team: teamV }[S.page])(v);
+ const v = $('#view'); ({ dash, vehicles: vehiclesV, sites: sitesV, faults: faultsV, inspect: inspectV, staff: staffV, team: teamV, cases: casesV }[S.page])(v);
 }
 function dash(v) {
  if (['gm', 'ceo'].includes(S.me.role)) return execDash(v);
@@ -241,5 +242,95 @@ function staffV(v) {
  $('#na').onclick = async () => { const n = $('#nn').value.trim(), emp = ($('#ne').value || '').trim(); if (!n) return toast('اكتب الاسم'); if (!emp) return toast('اكتب الرقم الوظيفي'); $('#na').disabled = true; try { const j = await call({ action: 'create', role: $('#nr') ? $('#nr').value : roles[0], full_name: n, site_id: $('#ns').value || null, username: emp }); show(j); await loadAll(); staffV(v); } catch (e) { toast(e.message); $('#na').disabled = false; } };
  v.querySelectorAll('[data-rp]').forEach((b) => b.onclick = async () => { if (!confirm('إعادة تعيين كلمة المرور؟')) return; try { show(await call({ action: 'reset_password', user_id: b.dataset.rp })); } catch (e) { toast(e.message); } });
 }
+const vName = (id) => (S.vehicles.find((x) => x.id === id) || {}).name || '';
+const TA = 'width:100%;font:inherit;padding:10px;border:1px solid #c8d5ea;border-radius:10px;margin-top:6px;box-sizing:border-box';
+const caseField = (k, x) => `<p class="muted" style="margin:4px 0"><b>${k}:</b> ${esc(x)}</p>`;
+function caseDetailHTML(c) {
+ const f = [caseField('اسم الحالة', c.case_name)];
+ if (c.national_id) f.push(caseField('الرقم القومي', c.national_id));
+ if (c.phone) f.push(caseField('رقم الجوال', c.phone));
+ if (c.age) f.push(caseField('السن', c.age));
+ if (c.sex) f.push(caseField('النوع', c.sex === 'male' ? 'ذكر' : c.sex === 'female' ? 'أنثى' : c.sex));
+ if (c.description) f.push(caseField('وصف الحالة', c.description));
+ if (c.diagnosis) f.push(caseField('التشخيص', c.diagnosis));
+ if (c.meds) f.push(caseField('الأدوية المصروفة', c.meds));
+ if (c.final_report) f.push(caseField('التقرير النهائي', c.final_report));
+ f.push(caseField('التاريخ', new Date(c.created_at).toLocaleString('ar-EG')));
+ f.push(caseField('الريج', siteName(c.site_id)));
+ if (c.vehicle_id) f.push(caseField('السيارة', vName(c.vehicle_id)));
+ return f.join('');
+}
+function openCase(c) {
+ const canClose = c.status === 'open' && (S.me.role === 'gm' || c.created_by === S.me.id);
+ const m = modal(`<h3>حالة #${c.case_no}</h3><span class="ams-badge ${c.status === 'closed' ? 'ams-ready' : 'ams-warn'}">${c.status === 'closed' ? 'مغلقة' : 'مفتوحة'}</span>${caseDetailHTML(c)}${canClose ? `<label>التقرير النهائي<textarea id="fr" rows="4" style="${TA}"></textarea></label><div class="ams-row" style="margin-top:10px"><button class="ams-btn" id="closec">إغلاق الحالة</button></div>` : ''}<div class="ams-row" style="margin-top:10px"><button class="ams-btn ghost" data-close="1">إغلاق النافذة</button></div>`);
+ if (canClose) m.querySelector('#closec').onclick = async () => {
+  const fr = m.querySelector('#fr').value.trim();
+  if (!fr) return toast('اكتب التقرير النهائي');
+  const b = m.querySelector('#closec'); b.disabled = true;
+  const { error } = await sb.from('cases').update({ status: 'closed', final_report: fr, closed_at: new Date().toISOString() }).eq('id', c.id);
+  if (error) { b.disabled = false; return toast('تعذر الحفظ: ' + error.message); }
+  m.remove(); toast('تم إغلاق الحالة'); await loadAll(); render();
+ };
+}
+function newCase() {
+ const vs = S.vehicles.filter((x) => !S.me.site_id || x.site_id === S.me.site_id);
+ const m = modal(`<h3>حالة جديدة</h3><div class="ams-form2">
+  <label>اسم الحالة<input id="cn"></label>
+  <label>الرقم القومي<input id="cid" inputmode="numeric"></label>
+  <label>رقم الجوال<input id="cph" inputmode="tel"></label>
+  <label>السن<input id="ca" type="number" min="0" max="130"></label>
+  <label>النوع<select id="cs"><option value="">غير محدد</option><option value="male">ذكر</option><option value="female">أنثى</option></select></label>
+  <label>السيارة<select id="cv"><option value="">بدون</option>${vs.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label>
+ </div>
+ <label>وصف الحالة<textarea id="cd" rows="3" style="${TA}"></textarea></label>
+ <label>التشخيص أثناء النقل<textarea id="cdx" rows="2" style="${TA}"></textarea></label>
+ <label>الأدوية المصروفة<textarea id="cm" rows="2" style="${TA}"></textarea></label>
+ <div class="ams-row" style="margin-top:10px"><button class="ams-btn" id="csave">حفظ الحالة</button><button class="ams-btn ghost" data-close="1">إلغاء</button></div>`);
+ m.querySelector('#csave').onclick = async () => {
+  const name = m.querySelector('#cn').value.trim();
+  if (!name) return toast('اكتب اسم الحالة');
+  const age = m.querySelector('#ca').value, b = m.querySelector('#csave'); b.disabled = true;
+  const row = { case_name: name, national_id: m.querySelector('#cid').value.trim() || null, phone: m.querySelector('#cph').value.trim() || null, age: age ? Number(age) : null, sex: m.querySelector('#cs').value || null, vehicle_id: m.querySelector('#cv').value || null, description: m.querySelector('#cd').value.trim() || null, diagnosis: m.querySelector('#cdx').value.trim() || null, meds: m.querySelector('#cm').value.trim() || null, site_id: S.me.site_id || null, created_by: S.me.id };
+  const { error } = await sb.from('cases').insert(row);
+  if (error) { b.disabled = false; return toast('تعذر الحفظ: ' + error.message); }
+  m.remove(); toast('تم تسجيل الحالة'); await loadAll(); render();
+ };
+}
+function casesV(v) {
+ const q = (S.caseQ || '').toLowerCase(), fl = S.caseFilter || 'all', all = S.cases || [];
+ const list = all.filter((c) => (fl === 'all' || c.status === fl) && (!q || ((c.case_name || '') + ' ' + (c.national_id || '') + ' ' + (c.phone || '') + ' ' + (c.case_no || '')).toLowerCase().includes(q)));
+ const canAdd = ['nurse', 'doctor', 'gm'].includes(S.me.role);
+ const open = all.filter((c) => c.status === 'open').length;
+ const now = new Date(), ym = now.toISOString().slice(0, 7), ys = String(now.getFullYear());
+ const monthN = all.filter((c) => String(c.created_at || '').slice(0, 7) === ym).length;
+ const yearN = all.filter((c) => String(c.created_at || '').slice(0, 4) === ys).length;
+ const years = Array.from(new Set(all.map((c) => String(c.created_at || '').slice(0, 4)).filter((x) => x.length === 4)));
+ if (!years.includes(ys)) years.push(ys);
+ const yr = String(S.caseYear || ys);
+ const months = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+ const rows = months.map((mn, i) => {
+  const mm = String(i + 1).padStart(2, '0'), inM = all.filter((c) => String(c.created_at || '').slice(0, 7) === yr + '-' + mm);
+  return `<div class="ams-row" style="border-bottom:1px solid #e6edf7;padding:6px 0"><span>${mn}</span><span><b>${inM.length}</b> حالة · ${inM.filter((c) => c.status === 'closed').length} مغلقة</span></div>`;
+ }).join('');
+ const yearTotal = all.filter((c) => String(c.created_at || '').slice(0, 4) === yr).length;
+ v.innerHTML = `<h2 class="ams-h">الحالات (${all.length})</h2>
+ <div class="team-chips">
+  <div class="team-chip">🩺 الإجمالي <b>${all.length}</b></div>
+  <div class="team-chip">🔓 مفتوحة <b>${open}</b></div>
+  <div class="team-chip">✅ مغلقة <b>${all.length - open}</b></div>
+  <div class="team-chip">📅 هذا الشهر <b>${monthN}</b></div>
+ </div>
+ <div class="ams-filters" style="grid-template-columns:2fr 1fr auto"><input id="cq" placeholder="بحث بالاسم أو رقم الحالة أو الرقم القومي" value="${esc(S.caseQ || '')}"><select id="cf"><option value="all" ${fl === 'all' ? 'selected' : ''}>كل الحالات</option><option value="open" ${fl === 'open' ? 'selected' : ''}>مفتوحة</option><option value="closed" ${fl === 'closed' ? 'selected' : ''}>مغلقة</option></select>${canAdd ? '<button class="ams-btn" id="cnew">+ حالة جديدة</button>' : '<span></span>'}</div>
+ ${list.length ? list.map((c) => `<div class="ams-card"><div class="ams-row"><b>#${c.case_no} · ${esc(c.case_name)}</b><span class="ams-badge ${c.status === 'closed' ? 'ams-ready' : 'ams-warn'}">${c.status === 'closed' ? 'مغلقة' : 'مفتوحة'}</span></div><p class="muted">${fmt(c.created_at)} · ${esc(siteName(c.site_id))}${c.vehicle_id ? ' · ' + esc(vName(c.vehicle_id)) : ''}</p><div class="ams-row" style="margin-top:8px"><button class="ams-btn sm" data-oc="${c.id}">عرض الحالة</button></div></div>`).join('') : '<div class="ams-card muted">لا توجد حالات مطابقة</div>'}
+ <div class="ams-card"><h3>التقرير الشهري والسنوي</h3><div class="ams-filters" style="grid-template-columns:1fr"><select id="cy">${years.sort().reverse().map((y) => `<option value="${y}" ${y === yr ? 'selected' : ''}>${y}</option>`).join('')}</select></div>
+  <div style="margin-top:10px">${rows}</div>
+  <p class="muted" style="margin-top:8px">إجمالي ${yr}: <b>${yearTotal}</b> حالة · إجمالي ${ys}: <b>${yearN}</b> حالة</p></div>`;
+ if ($('#cq')) $('#cq').oninput = (e) => { S.caseQ = e.target.value; const p = e.target.selectionStart; casesV(v); const n = $('#cq'); n.focus(); n.setSelectionRange(p, p); };
+ if ($('#cf')) $('#cf').onchange = (e) => { S.caseFilter = e.target.value; casesV(v); };
+ if ($('#cy')) $('#cy').onchange = (e) => { S.caseYear = e.target.value; casesV(v); };
+ if ($('#cnew')) $('#cnew').onclick = () => newCase();
+ v.querySelectorAll('[data-oc]').forEach((b) => b.onclick = () => { const c = all.find((x) => x.id === b.dataset.oc); if (c) openCase(c); });
+}
+
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 boot();
