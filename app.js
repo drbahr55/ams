@@ -29,7 +29,8 @@ async function loadAll() {
  S.sites = (s.data || []).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
  S.vehicles = (v.data || []).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
  S.faults = f.data || []; S.insp = i.data || [];
- if ((MANAGES[S.me.role] || []).length) { const p = await sb.from('profiles').select('*').in('role', MANAGES[S.me.role]).order('username'); S.staff = (p.data || []).sort((a, b) => a.username.localeCompare(b.username, 'en', { numeric: true })); }
+ if (['gm', 'ceo'].includes(S.me.role)) { const p = await sb.from('profiles').select('*').order('username'); S.staff = (p.data || []).sort((a, b) => a.username.localeCompare(b.username, 'en', { numeric: true })); }
+ else if ((MANAGES[S.me.role] || []).length) { const p = await sb.from('profiles').select('*').in('role', MANAGES[S.me.role]).order('username'); S.staff = (p.data || []).sort((a, b) => a.username.localeCompare(b.username, 'en', { numeric: true })); }
 }
 async function boot() {
  const { data } = await sb.auth.getSession();
@@ -55,6 +56,7 @@ function render() {
  const v = $('#view'); ({ dash, vehicles: vehiclesV, sites: sitesV, faults: faultsV, inspect: inspectV, staff: staffV }[S.page])(v);
 }
 function dash(v) {
+ if (['gm', 'ceo'].includes(S.me.role)) return execDash(v);
  const c = {}; Object.keys(ST).forEach((k) => c[k] = S.vehicles.filter((x) => x.status === k).length);
  const open = S.faults.filter((f) => f.status !== 'resolved'); const unas = S.vehicles.filter((x) => !x.site_id).length;
  v.innerHTML = `<h2 class="ams-h">لوحة التحكم</h2><div class="ams-kpis"><div class="kpi k-navy"><b>${S.vehicles.length}</b><span>إجمالي السيارات</span></div><div class="kpi k-green"><b>${c['READY']}</b><span>جاهزة</span></div><div class="kpi k-orange"><b>${c['PENDING'] + c['WARNING']}</b><span>قيد الاستكمال / تحذير</span></div><div class="kpi k-red"><b>${c['NOT READY'] + c['UNDER MAINTENANCE']}</b><span>غير جاهزة / صيانة</span></div></div>
@@ -62,6 +64,59 @@ function dash(v) {
  <div class="ams-card"><h3>أعطال مفتوحة (${open.length})</h3>${open.slice(0, 6).map((f) => `<p>🛠️ <b>${esc(S.vehicles.find((x) => x.id === f.vehicle_id)?.name)}</b> - ${esc(f.description)} <span class="muted">(${SEV[f.severity]})</span></p>`).join('') || '<p class="muted">لا توجد أعطال مفتوحة</p>'}</div></div>
  <div class="ams-card"><h3>الريجات</h3>${S.sites.map((s) => `<p>📍 ${esc(s.name)}: ${S.vehicles.filter((x) => x.site_id === s.id).length} سيارة</p>`).join('') || '<p class="muted">لم تضف ريجات بعد</p>'}<p class="muted">سيارات بدون ريج: ${unas}</p></div>`;
 }
+function daysSince(d) { return Math.max(0, Math.round((Date.now() - new Date(d).getTime()) / 86400000)); }
+function execDash(v) {
+ const veh = S.vehicles, c = {}; Object.keys(ST).forEach((k) => c[k] = veh.filter((x) => x.status === k).length);
+ const total = veh.length, ready = c['READY'] || 0, down = (c['NOT READY'] || 0) + (c['UNDER MAINTENANCE'] || 0), soft = (c['PENDING'] || 0) + (c['WARNING'] || 0);
+ const pct = total ? Math.round((ready / total) * 100) : 0;
+ const openF = S.faults.filter((f) => f.status !== 'resolved'), majors = openF.filter((f) => f.severity === 'major').length;
+ const staff = S.staff || [], cnt = (r) => staff.filter((p) => p.role === r).length;
+ const unassigned = veh.filter((x) => !x.site_id).length, noPlate = veh.filter((x) => !x.plate).length;
+ const lastInsp = {}; S.insp.forEach((i) => { const t = new Date(i.created_at).getTime(); if (!lastInsp[i.vehicle_id] || t > lastInsp[i.vehicle_id]) lastInsp[i.vehicle_id] = t; });
+ const stale = veh.filter((x) => x.site_id && (!lastInsp[x.id] || Date.now() - lastInsp[x.id] > 30 * 86400000)).length;
+ const rows = S.sites.map((s) => { const vs = veh.filter((x) => x.site_id === s.id), ids = new Set(vs.map((x) => x.id));
+  return { s, n: vs.length, r: vs.filter((x) => x.status === 'READY').length, d: vs.filter((x) => ['NOT READY', 'UNDER MAINTENANCE'].includes(x.status)).length, of: openF.filter((f) => ids.has(f.vehicle_id)).length,
+   nurse: staff.filter((p) => p.site_id === s.id && p.role === 'nurse').length, doctor: staff.filter((p) => p.site_id === s.id && p.role === 'doctor').length, driver: staff.filter((p) => p.site_id === s.id && p.role === 'driver').length }; });
+ const tot = rows.reduce((a, b) => ({ n: a.n + b.n, r: a.r + b.r, d: a.d + b.d, of: a.of + b.of, nurse: a.nurse + b.nurse, doctor: a.doctor + b.doctor, driver: a.driver + b.driver }), { n: 0, r: 0, d: 0, of: 0, nurse: 0, doctor: 0, driver: 0 });
+ const today = new Date().toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+ const bar = (a, b, cls) => `<div class="pbar ${cls || ''}"><i style="width:${b ? Math.max(2, Math.round(a / b * 100)) : 0}%"></i></div>`;
+ const alerts = [];
+ if (unassigned) alerts.push(`🚫 <b>${unassigned}</b> سيارة غير موزعة على ريج`);
+ if (noPlate) alerts.push(`🔖 <b>${noPlate}</b> سيارة بدون لوحة مسجلة`);
+ if (stale) alerts.push(`📝 <b>${stale}</b> سيارة على ريج بدون فحص خلال 30 يوم`);
+ if (majors) alerts.push(`⛔ <b>${majors}</b> عطل جسيم مفتوح`);
+ const emptyRigs = rows.filter((r) => !r.n).length; if (emptyRigs) alerts.push(`📍 <b>${emptyRigs}</b> ريج بدون سيارات`);
+ const noTeam = rows.filter((r) => !r.nurse && !r.doctor && !r.driver).length; if (noTeam) alerts.push(`👥 <b>${noTeam}</b> ريج بدون فريق مسجل`);
+ const maxRole = Math.max(1, cnt('nurse'), cnt('doctor'), cnt('driver'));
+ v.innerHTML = `
+ <div class="exec-hero"><div><h2>لوحة مدير عام الشركة</h2><p>${today}</p></div><div class="exec-score"><b>${pct}%</b><small>جاهزية الأسطول</small></div></div>
+ <div class="exec-kpis">
+  <div class="kpi k-navy"><b>${total}</b><span>إجمالي السيارات</span></div>
+  <div class="kpi k-green"><b>${ready}</b><span>جاهزة للتشغيل</span></div>
+  <div class="kpi k-orange"><b>${soft}</b><span>تحتاج استكمال / تحذير</span></div>
+  <div class="kpi k-red"><b>${down}</b><span>غير جاهزة / صيانة</span></div>
+  <div class="kpi k-blue"><b>${openF.length}</b><span>أعطال مفتوحة</span></div>
+  <div class="kpi k-grey"><b>${staff.length}</b><span>الموظفون المسجلون</span></div>
+ </div>
+ <div class="ams-grid2">
+  <div class="ams-card"><h3>حالة الأسطول</h3><div class="ams-donut-wrap"><div class="ams-donut" style="background:conic-gradient(#16a34a 0 ${pct}%,#e2e8f0 ${pct}% 100%)"><div><b>${pct}%</b><small>جاهزة</small></div></div><ul class="ams-legend">${Object.entries(ST).map(([k, t]) => `<li>${badge(k)}<b>${c[k] || 0}</b></li>`).join('')}</ul></div></div>
+  <div class="ams-card"><h3>توزيع الأسطول على الريجات</h3>${rows.length ? rows.map((r) => `<div class="exec-bar-row"><span>${esc(r.s.name)}</span>${bar(r.n, total)}<b>${r.n}</b></div>`).join('') : '<p class="exec-empty">لم تضف ريجات بعد</p>'}${unassigned ? `<div class="exec-bar-row"><span>بدون ريج</span>${bar(unassigned, total, 'warn')}<b>${unassigned}</b></div>` : ''}</div>
+ </div>
+ <div class="ams-card"><h3>الريجات</h3><div class="exec-tbl-wrap"><table class="exec-tbl"><thead><tr><th>الريج</th><th>السيارات</th><th>جاهزة</th><th>غير جاهزة</th><th>أعطال</th><th>ممرضين</th><th>أطباء</th><th>سائقين</th><th>الجاهزية</th></tr></thead><tbody>
+ ${rows.map((r) => `<tr><td><b>${esc(r.s.name)}</b></td><td>${r.n}</td><td>${r.r}</td><td>${r.d}</td><td>${r.of}</td><td>${r.nurse}</td><td>${r.doctor}</td><td>${r.driver}</td><td>${bar(r.r, r.n, r.n && r.r / r.n < 0.5 ? 'bad' : '')}</td></tr>`).join('')}
+ </tbody><tfoot><tr><td>الإجمالي</td><td>${tot.n}</td><td>${tot.r}</td><td>${tot.d}</td><td>${tot.of}</td><td>${tot.nurse}</td><td>${tot.doctor}</td><td>${tot.driver}</td><td>${bar(tot.r, tot.n)}</td></tr></tfoot></table></div>${unassigned ? `<p class="exec-empty">+ ${unassigned} سيارة بدون ريج</p>` : ''}</div>
+ <div class="ams-grid2">
+  <div class="ams-card"><h3>أعطال مفتوحة (${openF.length})</h3><ul class="exec-list">${openF.slice(0, 7).map((f) => { const x = S.vehicles.find((a) => a.id === f.vehicle_id); return `<li><span class="ams-badge ${f.severity === 'major' ? 'ams-notready' : 'ams-warn'}">${SEV[f.severity]}</span><b>${esc(x ? x.name : '')}</b><span class="muted">${esc(siteName(x ? x.site_id : null))}</span><small>${FST[f.status]} · منذ ${daysSince(f.created_at)} يوم</small></li>`; }).join('') || '<li class="muted">لا توجد أعطال مفتوحة</li>'}</ul></div>
+  <div class="ams-card"><h3>أحدث الفحوصات</h3><ul class="exec-list">${S.insp.slice(0, 7).map((i) => { const x = S.vehicles.find((a) => a.id === i.vehicle_id); return `<li><b>${esc(x ? x.name : '')}</b><span class="muted">فحص ${KIND_AR[i.kind] || ''}</span>${badge(i.result)}<small>${fmt(i.created_at)}</small></li>`; }).join('') || '<li class="muted">لا توجد فحوصات مسجلة</li>'}</ul></div>
+ </div>
+ <div class="ams-grid2">
+  <div class="ams-card"><h3>التغطية البشرية</h3><div class="exec-role">
+  ${[['nurse', 'ممرضين', maxRole], ['doctor', 'أطباء', maxRole], ['driver', 'سائقين', maxRole], ['nursing', 'مدير التمريض', 1], ['doctors', 'مدير الأطباء', 1], ['movement', 'مدير الحركة', 1], ['maint', 'مدير الصيانة', 1], ['gm', 'المدير العام', 1], ['ceo', 'مدير عام الشركة', 1]].map(([r, t, mx]) => `<div class="row"><span>${t}</span>${bar(cnt(r), mx)}<b>${cnt(r)}</b></div>`).join('')}
+  </div><p class="muted">فريق بدون ريج: ${staff.filter((p) => ['nurse', 'doctor', 'driver'].includes(p.role) && !p.site_id).length}</p></div>
+  <div class="ams-card"><h3>تنبيهات تحتاج قرار</h3><ul class="exec-list">${alerts.map((a) => `<li>${a}</li>`).join('') || '<li class="muted">كل حاجة مظبوطة</li>'}</ul></div>
+ </div>`;
+}
+
 function vehiclesV(v) {
  if (S.vid) return vehicleV(v);
  const f = S.f; if (!f.site && S.me.site_id && !f._set) { f.site = S.me.site_id; f._set = 1; }
@@ -134,10 +189,10 @@ function inspectV(v) {
   S.ans = {}; S.ivSel = ''; toast('تم حفظ الفحص'); await loadAll(); S.page = 'vehicles'; render(); };
 }
 function staffV(v) {
- const roles = MANAGES[S.me.role]; const f = S.siteSel;
- v.innerHTML = `<h2 class="ams-h">الفريق (${S.staff.length})</h2><div class="ams-card"><h3>إضافة فرد جديد</h3><div class="ams-form2">${roles.length > 1 ? `<label>الوظيفة<select id="nr">${roles.map((r) => `<option value="${r}">${ROLE[r]}</option>`).join('')}</select></label>` : ''}<label>الاسم<input id="nn" placeholder="اسم الفرد"></label><label>الريج<select id="ns"><option value="">بدون ريج</option>${S.sites.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></label><button class="ams-btn" id="na">إنشاء حساب</button></div><p class="muted">اسم المستخدم وكلمة المرور تظهر مرة واحدة بعد الإنشاء، سلمها للفرد.</p></div>
+ const roles = MANAGES[S.me.role]; const f = S.siteSel; const mine = S.staff.filter((p) => roles.includes(p.role));
+ v.innerHTML = `<h2 class="ams-h">الفريق (${mine.length})</h2><div class="ams-card"><h3>إضافة فرد جديد</h3><div class="ams-form2">${roles.length > 1 ? `<label>الوظيفة<select id="nr">${roles.map((r) => `<option value="${r}">${ROLE[r]}</option>`).join('')}</select></label>` : ''}<label>الاسم<input id="nn" placeholder="اسم الفرد"></label><label>الريج<select id="ns"><option value="">بدون ريج</option>${S.sites.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></label><button class="ams-btn" id="na">إنشاء حساب</button></div><p class="muted">اسم المستخدم وكلمة المرور تظهر مرة واحدة بعد الإنشاء، سلمها للفرد.</p></div>
  <div class="ams-filters" style="grid-template-columns:1fr"><select id="fl"><option value="">كل الريجات</option>${S.sites.map((s) => `<option value="${s.id}" ${f === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>
- ${S.staff.filter((p) => !f || p.site_id === f).map((p) => `<div class="ams-card"><div class="ams-row"><b>${esc(p.full_name)} <span class="ams-code">${esc(p.username)}</span></b><span class="muted">${ROLE[p.role]}</span></div><div class="ams-row" style="margin-top:8px"><select data-pa="${p.id}" style="max-width:220px;font:inherit;padding:8px;border:1px solid #c8d5ea;border-radius:10px"><option value="">بدون ريج</option>${S.sites.map((s) => `<option value="${s.id}" ${p.site_id === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select><button class="ams-btn sm ghost" data-rp="${p.id}">إعادة تعيين كلمة المرور</button></div></div>`).join('') || '<div class="ams-card muted">لا يوجد أفراد بعد</div>'}`;
+ ${mine.filter((p) => !f || p.site_id === f).map((p) => `<div class="ams-card"><div class="ams-row"><b>${esc(p.full_name)} <span class="ams-code">${esc(p.username)}</span></b><span class="muted">${ROLE[p.role]}</span></div><div class="ams-row" style="margin-top:8px"><select data-pa="${p.id}" style="max-width:220px;font:inherit;padding:8px;border:1px solid #c8d5ea;border-radius:10px"><option value="">بدون ريج</option>${S.sites.map((s) => `<option value="${s.id}" ${p.site_id === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select><button class="ams-btn sm ghost" data-rp="${p.id}">إعادة تعيين كلمة المرور</button></div></div>`).join('') || '<div class="ams-card muted">لا يوجد أفراد بعد</div>'}`;
  $('#fl').onchange = (e) => { S.siteSel = e.target.value; staffV(v); };
  v.querySelectorAll('[data-pa]').forEach((s) => s.onchange = async () => { const { error } = await sb.from('profiles').update({ site_id: s.value || null }).eq('id', s.dataset.pa); if (error) return toast(error.message); toast('تم نقل الفرد'); await loadAll(); staffV(v); });
  const call = async (body) => { const { data: { session } } = await sb.auth.getSession(); const r = await fetch(URL_ + '/functions/v1/manage-staff', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify(body) }); const j = await r.json(); if (!r.ok) throw new Error(j.error || 'خطأ'); return j; };
