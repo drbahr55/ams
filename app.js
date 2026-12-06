@@ -18,7 +18,7 @@ const KIND = { nurse: ['nursing', ['meds', 'supplies', 'interior']], doctor: ['m
 const KIND_AR = { nursing: 'تمريض', medical: 'طبي', maintenance: 'صيانة', movement: 'حركة' };
 const MANAGES = { nursing: ['nurse'], doctors: ['doctor'], movement: ['driver'], gm: ['nurse', 'doctor', 'driver'] };
 const EDIT_V = ['gm', 'ceo', 'maint', 'movement'], FAULT_ROLES = ['gm', 'maint', 'movement', 'doctors', 'nursing', 'nurse', 'doctor', 'driver'];
-const S = { page: 'dash', me: null, sites: [], vehicles: [], faults: [], insp: [], staff: [], priv: {}, cases: [], vid: null, f: { q: '', site: '', st: '' }, siteSel: '', caseQ: '', caseFilter: 'all', caseYear: null };
+const S = { page: 'dash', me: null, sites: [], vehicles: [], faults: [], insp: [], cat: [], vi: [], staff: [], priv: {}, cases: [], vid: null, ivid: null, f: { q: '', site: '', st: '' }, siteSel: '', caseQ: '', caseFilter: 'all', caseYear: null };
 const $ = (s) => document.querySelector(s), esc = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const badge = (s) => `<span class="ams-badge ams-${ST[s]?.[1]}">${ST[s]?.[0] ?? s}</span>`;
 const privOf = (id) => (S.priv || {})[id] || {};
@@ -32,6 +32,7 @@ async function loadAll() {
  S.sites = (s.data || []).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
  S.vehicles = (v.data || []).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
  S.faults = f.data || []; S.insp = i.data || [];
+ { const c = await sb.from('catalog_items').select('*').order('ord'); S.cat = c.data || []; const n = await sb.from('vehicle_items').select('*'); S.vi = n.data || []; }
  if (['gm', 'ceo', 'doctors', 'nursing', 'nurse', 'doctor'].includes(S.me.role)) { const c = await sb.from('cases').select('*').order('created_at', { ascending: false }).limit(1000); S.cases = c.data || []; } else { S.cases = []; }
  if (['gm', 'ceo'].includes(S.me.role)) { const p = await sb.from('profiles').select('*').order('username'); S.staff = (p.data || []).sort((a, b) => a.username.localeCompare(b.username, 'en', { numeric: true })); }
  else if ((MANAGES[S.me.role] || []).length) { const p = await sb.from('profiles').select('*').in('role', MANAGES[S.me.role]).order('username'); S.staff = (p.data || []).sort((a, b) => a.username.localeCompare(b.username, 'en', { numeric: true })); }
@@ -67,8 +68,8 @@ function askLogout() {
  const m = modal(`<h3>تسجيل الخروج</h3><p class="muted">هتخرج من حسابك على الجهاز ده، ومحتاج تسجل الدخول تاني في المرة الجاية.</p><div class="ams-row" style="gap:8px;margin-top:6px"><button class="ams-btn red" id="okout">خروج</button><button class="ams-btn ghost" data-close="1">إلغاء</button></div>`);
  m.querySelector('#okout').onclick = async () => { m.remove(); S.me = null; S.page = 'dash'; S.vid = null; await sb.auth.signOut(); loginView('تم تسجيل الخروج. اتمسح الحساب من الجهاز ده.'); };
 }
-const NAV = () => { const r = S.me.role; const n = [['dash', '📊', 'الرئيسية'], ['vehicles', '🚑', 'السيارات']]; if (['gm', 'ceo'].includes(r)) n.push(['crew', '🧑‍🤝‍🧑', 'الطواقم']); n.push(['sites', '📍', 'البريمات']); if (KIND[r] || r === 'gm') n.push(['inspect', '✅', 'الفحص']); n.push(['faults', '🛠️', 'الأعطال']); if (MANAGES[r]) n.push(['staff', '👥', 'الفريق']); if (['gm', 'ceo'].includes(r)) n.push(['team', '👤', 'الموظفون']); if (['gm', 'ceo', 'doctors', 'nursing', 'nurse', 'doctor'].includes(r)) n.push(['cases', '🩺', 'الحالات']); n.push(['guide', '📖', 'الدليل']); return n; };
-const NAV_PRIORITY = ['dash', 'vehicles', 'inspect', 'cases', 'faults', 'sites', 'crew', 'staff', 'team', 'guide'];
+const NAV = () => { const r = S.me.role; const n = [['dash', '📊', 'الرئيسية'], ['vehicles', '🚑', 'السيارات']]; if (['gm', 'ceo'].includes(r)) n.push(['crew', '🧑‍🤝‍🧑', 'الطواقم']); n.push(['sites', '📍', 'البريمات']); if (KIND[r] || r === 'gm') n.push(['inspect', '✅', 'الفحص']); n.push(['faults', '🛠️', 'الأعطال']); n.push(['inv', '📦', 'العهدة']); if (r === 'gm') n.push(['cat', '📋', 'كتالوج الأصناف']); if (MANAGES[r]) n.push(['staff', '👥', 'الفريق']); if (['gm', 'ceo'].includes(r)) n.push(['team', '👤', 'الموظفون']); if (['gm', 'ceo', 'doctors', 'nursing', 'nurse', 'doctor'].includes(r)) n.push(['cases', '🩺', 'الحالات']); n.push(['guide', '📖', 'الدليل']); return n; };
+const NAV_PRIORITY = ['dash', 'vehicles', 'inspect', 'inv', 'cases', 'faults', 'sites', 'crew', 'staff', 'team', 'guide'];
 function navPrimary(nav) { const keys = NAV_PRIORITY.filter((k) => nav.some(([x]) => x === k)); const pick = keys.slice(0, 4); return nav.filter(([k]) => pick.includes(k)).sort((a, b) => pick.indexOf(a[0]) - pick.indexOf(b[0])); }
 function moreSheet(items) {
  const m = modal(`<h3>المزيد</h3><div class="ams-more">${items.map(([k, i, t]) => `<button class="ams-morebtn ${S.page === k ? 'on' : ''}" data-go2="${k}"><span>${i}</span>${t}</button>`).join('')}</div>`);
@@ -83,7 +84,7 @@ function render() {
  document.querySelectorAll('[data-p]').forEach((b) => b.onclick = () => { S.page = b.dataset.p; S.vid = null; render(); });
  document.querySelectorAll('[data-more]').forEach((b) => b.onclick = () => moreSheet(rest));
  $('#out').onclick = askLogout; $('#out2').onclick = askLogout;
- const v = $('#view'); ({ dash, vehicles: vehiclesV, crew: crewV, sites: sitesV, faults: faultsV, inspect: inspectV, staff: staffV, team: teamV, cases: casesV, guide: guideV }[S.page])(v);
+ const v = $('#view'); ({ dash, vehicles: vehiclesV, crew: crewV, sites: sitesV, faults: faultsV, inv: invV, cat: catV, inspect: inspectV, staff: staffV, team: teamV, cases: casesV, guide: guideV }[S.page])(v);
 }
 function dash(v) {
  if (['gm', 'ceo'].includes(S.me.role)) return execDash(v);
@@ -183,14 +184,17 @@ function vehicleV(v) {
  const x = S.vehicles.find((a) => a.id === S.vid); const r = S.me.role; const canEdit = EDIT_V.includes(r); const crewEdit = ['gm', 'ceo'].includes(r); const mine = (S.me.site_id && S.me.site_id === x.site_id);
  const canFault = FAULT_ROLES.includes(r) && (['gm', 'maint', 'movement', 'doctors', 'nursing'].includes(r) || mine);
  const fl = S.faults.filter((f) => f.vehicle_id === x.id), il = S.insp.filter((i) => i.vehicle_id === x.id);
+ const vrows = viOf(x.id), vok = vrows.filter((r) => r.state === 'موجود' || r.state === 'يعمل').length;
  v.innerHTML = `<div class="ams-backbar"><button class="ams-back" id="bk">→ رجوع</button></div><div class="ams-card"><div class="ams-vhead"><h2>${esc(x.name)}</h2>${badge(x.status)}</div>
  ${canEdit ? `<div class="ams-form2" style="margin-top:12px"><label>رقم اللوحة<input id="pl" value="${esc(x.plate || '')}" placeholder="الرقم المكتوب على السيارة"></label><label>البريمة<select id="st"><option value="">بدون بريمة</option>${S.sites.map((s) => `<option value="${s.id}" ${x.site_id === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label><label>الموديل<input id="md" value="${esc(x.model || '')}"></label>${['gm', 'ceo', 'maint'].includes(r) ? `<label>الحالة<select id="sx">${Object.entries(ST).map(([k, [t]]) => `<option value="${k}" ${x.status === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}${crewEdit ? crewSel('nurse', x.nurse_id, 'cn', x.site_id) + crewSel('doctor', x.doctor_id, 'cd', x.site_id) + crewSel('driver', x.driver_id, 'cv', x.site_id) : ''}<button class="ams-btn" id="sv">حفظ</button></div>`
  : `<dl class="ams-facts"><div><dt>رقم اللوحة</dt><dd>${esc(x.plate || 'لم تسجل بعد')}</dd></div><div><dt>البريمة</dt><dd>${esc(siteName(x.site_id))}</dd></div><div><dt>الموديل</dt><dd>${esc(x.model || '-')}</dd></div></dl>`}
  ${crewEdit ? '' : `<div class="crew-box"><h4>طاقم السيارة</h4><div class="crew-chips">${crewChips(x)}</div></div>`}
  ${canFault ? '<button class="ams-btn red" id="fa" style="margin-top:12px">⚠️ تسجيل عطل</button>' : ''}</div>
+ <div class="ams-card"><div class="ams-row"><h3>العهدة (${vok} من ${vrows.length})</h3><button class="ams-btn sm ghost" id="invgo">فتح العهدة</button></div><p class="muted">الأصناف الناقصة: ${esc(vrows.filter((r) => !['موجود', 'يعمل'].includes(r.state)).map((r) => catOf(r.catalog_id).name).slice(0, 6).join('، ') || 'لا شيء')}</p></div>
  <div class="ams-card"><h3>الأعطال (${fl.length})</h3>${fl.map((f) => `<p>${f.status === 'resolved' ? '✅' : '🛠️'} ${esc(f.description)} <span class="muted">- ${SEV[f.severity]} - ${FST[f.status]} - ${fmt(f.created_at)}</span></p>`).join('') || '<p class="muted">لا أعطال</p>'}</div>
  <div class="ams-card"><h3>سجل الفحوصات (${il.length})</h3><ul class="ams-hist">${il.map((i) => `<li><div class="ams-row"><b>فحص ${KIND_AR[i.kind]}</b>${badge(i.result)}</div><p class="muted">${fmt(i.created_at)} ${i.notes ? '- ' + esc(i.notes) : ''}</p></li>`).join('') || '<li class="muted">لا فحوصات بعد</li>'}</ul></div>`;
  $('#bk').onclick = () => { S.vid = null; render(); };
+ $('#invgo').onclick = () => { S.page = 'inv'; S.ivid = x.id; render(); };
  if (canEdit) $('#sv').onclick = async () => {
   const upd = { plate: $('#pl').value.trim() || null, site_id: $('#st').value || null, model: $('#md').value.trim() || null, updated_at: new Date().toISOString() }; if ($('#sx')) upd.status = $('#sx').value;
   if (crewEdit) { upd.nurse_id = $('#cn').value || null; upd.doctor_id = $('#cd').value || null; upd.driver_id = $('#cv').value || null; }
@@ -198,6 +202,97 @@ function vehicleV(v) {
   toast('تم الحفظ'); await loadAll(); render(); };
  if (canFault) $('#fa').onclick = () => faultModal(x);
 }
+
+const CAT_AR = ['جهاز', 'مستهلك', 'دواء', 'محلول'];
+const ST_OF = (c) => (c === 'جهاز' ? ['يعمل', 'لا يعمل'] : ['موجود', 'غير موجود']);
+const myVehicles = () => {
+  const r = S.me.role;
+  if (['nurse', 'doctor'].includes(r)) return S.vehicles.filter((x) => x.site_id && x.site_id === S.me.site_id);
+  return S.vehicles;
+};
+const canEditInv = (x) => {
+  const r = S.me.role;
+  if (['gm', 'ceo'].includes(r)) return true;
+  return ['nurse', 'doctor'].includes(r) && !!x.site_id && x.site_id === S.me.site_id;
+};
+const catOf = (id) => S.cat.find((c) => c.id === id) || {};
+const viOf = (vid) => S.vi.filter((r) => r.vehicle_id === vid);
+const stateBadge = (st) => `<span class="ams-badge ${st === 'يعمل' || st === 'موجود' ? 'ams-ready' : 'ams-notready'}">${esc(st)}</span>`;
+
+function invTable(rows, editable, vid) {
+  if (!rows.length) return '<p class="muted">لا أصناف بعد. افتح «العهدة» لتطبيق كتالوج الأصناف على السيارة.</p>';
+  const byCat = {};
+  rows.forEach((r) => { const c = catOf(r.catalog_id); (byCat[c.category || 'مستهلك'] ||= []).push({ r, c }); });
+  return CAT_AR.filter((k) => byCat[k]).map((k) => `<h4 style="margin:14px 0 6px">${k} (${byCat[k].length})</h4>
+    <div class="ams-items">${byCat[k].map(({ r, c }) => `<button class="ams-item ${r.state === 'موجود' || r.state === 'يعمل' ? 'on' : 'off'}" ${editable ? `data-vi="${r.id}"` : 'disabled'}>
+      <b>${c.ord}. ${esc(c.name)}</b>
+      <span>${stateBadge(r.state)}${r.qty != null ? ` <span class="ams-code">×${r.qty}</span>` : ''}${r.expiry ? ` <span class="muted">${esc(r.expiry)}</span>` : ''}</span>
+    </button>`).join('')}</div>`).join('');
+}
+
+function invV(v) {
+  const vs = myVehicles();
+  if (!S.ivid || !vs.some((a) => a.id === S.ivid)) S.ivid = vs[0]?.id || null;
+  const x = vs.find((a) => a.id === S.ivid);
+  const rows = x ? viOf(x.id) : [];
+  const ok = rows.filter((r) => r.state === 'موجود' || r.state === 'يعمل').length;
+  const editable = x && canEditInv(x);
+  v.innerHTML = `<h2 class="ams-h">العهدة - Ambulance Check List</h2>
+    <div class="ams-chips" style="margin-bottom:10px">${vs.map((a) => `<button class="ams-code" data-sel="${a.id}" style="${a.id === S.ivid ? 'background:#12326b;color:#fff' : ''}">${esc(a.name)}</button>`).join('') || '<span class="muted">لا سيارات</span>'}</div>
+    ${x ? `<div class="ams-card"><div class="ams-row"><h3>${esc(x.name)} <span class="muted">${esc(siteName(x.site_id))}</span></h3><span class="ams-code">${ok} من ${rows.length}</span></div>
+      <p class="muted">اضغط على أي صنف لتسجيل حالته وكميته.</p>${invTable(rows, editable, x.id)}</div>` : '<div class="ams-card muted">لا سيارات متاحة لحسابك</div>'}`;
+  v.querySelectorAll('[data-sel]').forEach((b) => b.onclick = () => { S.ivid = b.dataset.sel; render(); });
+  v.querySelectorAll('[data-vi]').forEach((b) => b.onclick = () => itemModal(b.dataset.vi, x));
+}
+
+function itemModal(viId, veh) {
+  const r0 = S.vi.find((a) => a.id === viId); const c = catOf(r0.catalog_id);
+  const opts = ST_OF(c.category);
+  const m = modal(`<h3>${esc(c.name)} - ${esc(veh.name)}</h3>
+    <label>الحالة<select id="is">${opts.map((o) => `<option ${r0.state === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
+    <label>الكمية<input id="iq" type="number" min="0" value="${r0.qty ?? ''}" placeholder="الكمية"></label>
+    <label>الصلاحية (اختياري)<input id="ie" type="date" value="${r0.expiry || ''}"></label>
+    <label>ملاحظات<input id="in" value="${esc(r0.notes || '')}" placeholder="ملاحظات"></label>
+    <div class="ams-row" style="gap:8px;margin-top:8px"><button class="ams-btn" id="iok">حفظ</button><button class="ams-btn ghost" data-close="1">إلغاء</button></div>`);
+  m.querySelector('#iok').onclick = async () => {
+    const upd = { state: m.querySelector('#is').value, qty: m.querySelector('#iq').value === '' ? null : Number(m.querySelector('#iq').value), expiry: m.querySelector('#ie').value || null, notes: m.querySelector('#in').value.trim() || null, updated_at: new Date().toISOString() };
+    const { error } = await sb.from('vehicle_items').update(upd).eq('id', viId);
+    if (error) return toast('تعذر الحفظ: ' + error.message);
+    m.remove(); toast('تم الحفظ'); await loadAll(); render();
+  };
+}
+
+function catV(v) {
+  const r = S.me.role;
+  if (r !== 'gm' && r !== 'ceo') return invV(v);
+  v.innerHTML = `<h2 class="ams-h">كتالوج الأصناف (${S.cat.length})</h2>
+    <p class="muted">الكمية القياسية لكل صنف. كل سيارة تبدأ بها وتقدر تختلف بعد كده.</p>
+    <div class="ams-card"><div style="max-height:520px;overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:13px">
+      <thead><tr style="background:#f4f8ff;position:sticky;top:0"><th style="padding:6px">#</th><th style="padding:6px;text-align:right">الصنف</th><th style="padding:6px">النوع</th><th style="padding:6px">الكمية القياسية</th><th style="padding:6px">نشط</th></tr></thead>
+      <tbody>${S.cat.map((c) => `<tr style="border-top:1px solid #eef3fa"><td style="padding:5px">${c.ord}</td>
+        <td style="padding:5px"><input data-n="${c.id}" value="${esc(c.name)}" style="width:100%;font:inherit;padding:4px;border:1px solid #dbe4f2;border-radius:8px"></td>
+        <td style="padding:5px"><select data-c="${c.id}" style="font:inherit;padding:4px">${CAT_AR.map((k) => `<option ${c.category === k ? 'selected' : ''}>${k}</option>`).join('')}</select></td>
+        <td style="padding:5px"><input data-q="${c.id}" type="number" min="0" value="${c.std_qty}" style="width:70px;font:inherit;padding:4px;border:1px solid #dbe4f2;border-radius:8px"></td>
+        <td style="padding:5px"><input data-a="${c.id}" type="checkbox" ${c.active ? 'checked' : ''}></td></tr>`).join('')}</tbody></table></div>
+      <button class="ams-btn" id="csave" style="margin-top:10px">حفظ التعديلات</button></div>`;
+  v.querySelector('#csave').onclick = async () => {
+    const btn = v.querySelector('#csave'); btn.disabled = true;
+    let n = 0;
+    for (const c of S.cat) {
+      const name = v.querySelector(`[data-n="${c.id}"]`).value.trim() || c.name;
+      const category = v.querySelector(`[data-c="${c.id}"]`).value;
+      const std_qty = Number(v.querySelector(`[data-q="${c.id}"]`).value || 0);
+      const active = v.querySelector(`[data-a="${c.id}"]`).checked;
+      if (name === c.name && category === c.category && std_qty === c.std_qty && active === c.active) continue;
+      const { error } = await sb.from('catalog_items').update({ name, category, std_qty, active }).eq('id', c.id);
+      if (error) { toast('تعذر حفظ ' + c.name + ': ' + error.message); btn.disabled = false; return; }
+      n++;
+    }
+    toast(n ? 'تم حفظ ' + n + ' تعديل' : 'مفيش تعديلات');
+    await loadAll(); render();
+  };
+}
+
 function faultModal(x) {
  const m = modal(`<h3>تسجيل عطل - ${esc(x.name)}</h3><label>وصف العطل<textarea id="fd" rows="3" placeholder="مثال: الفرامل لا تعمل"></textarea></label><label>الخطورة<select id="fv"><option value="major">جسيم (السيارة غير جاهزة)</option><option value="minor">بسيط</option></select></label><button class="ams-btn red" id="fok">تسجيل العطل</button><button class="ams-btn ghost" data-close="1">إلغاء</button>`);
  m.querySelector('#fok').onclick = async () => { const d = m.querySelector('#fd').value.trim(); if (!d) return toast('اكتب وصف العطل');
