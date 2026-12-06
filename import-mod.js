@@ -128,12 +128,12 @@ export async function openImport({ file, sites, staff, modal, toast, onDone }) {
     const ok = items.filter((x) => x.ok).length, bad = items.length - ok;
     wrap.innerHTML = `<h3>استيراد الموظفين - ${esc(file.name)}</h3>
       <p class="muted">الملف فيه ${dataRows.length} صف. اختار أي عمود في ملفك يقابل كل خانة، وبعدها راجع القائمة.</p>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px">${FIELDS.map(([k, t]) => `<label style="display:grid;gap:4px;font-size:12.5px;color:#43587a">${t}${sel(k)}</label>`).join('')}</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:12px;min-width:0">${FIELDS.map(([k, t]) => `<label style="display:grid;gap:4px;font-size:12.5px;color:#43587a">${t}${sel(k)}</label>`).join('')}</div>
       <div class="ams-row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px">
         <span class="ams-badge ams-ready">جاهز: ${ok}</span>
         <span class="ams-badge ${bad ? 'ams-notready' : 'ams-ready'}">فيه مشكلة: ${bad}</span>
       </div>
-      <div style="max-height:280px;overflow:auto;border:1px solid #e3ebf7;border-radius:12px">
+      <div style="max-height:280px;max-width:100%;min-width:0;overflow:auto;border:1px solid #e3ebf7;border-radius:12px">
         <table style="width:100%;border-collapse:collapse;font-size:12.5px">
           <thead><tr style="background:#f4f8ff;position:sticky;top:0"><th style="padding:8px;text-align:right">#</th><th style="padding:8px;text-align:right">الاسم</th><th style="padding:8px;text-align:right">الوظيفة</th><th style="padding:8px;text-align:right">الرقم الوظيفي</th><th style="padding:8px;text-align:right">الهاتف</th><th style="padding:8px;text-align:right">القومي</th><th style="padding:8px;text-align:right">البريمة</th><th style="padding:8px;text-align:right">الحالة</th></tr></thead>
           <tbody>${items.slice(0, 100).map((x) => `<tr style="border-top:1px solid #eef3fa"><td style="padding:7px">${x.row}</td><td style="padding:7px"><b>${esc(x.name)}</b></td><td style="padding:7px">${x.role ? ROLE_AR[x.role] : '<span style="color:#b91c1c">' + esc(x.roleRaw || '—') + '</span>'}</td><td style="padding:7px">${esc(x.username) || '<span class="muted">يتولد تلقائي</span>'}</td><td style="padding:7px">${esc(x.phone)}</td><td style="padding:7px">${esc(x.national)}</td><td style="padding:7px">${esc(x.rig) || '<span class="muted">بدون</span>'}</td><td style="padding:7px">${x.ok ? '✅ جاهز' : '<span style="color:#b91c1c">⚠ ' + esc(x.errors.join(' · ')) + '</span>'}</td></tr>`).join('')}</tbody>
