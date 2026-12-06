@@ -406,3 +406,13 @@ button.ams-item .ams-dates{display:block;width:100%;white-space:normal;font-size
 .ph-item img{width:100%;height:96px;object-fit:cover;display:block;background:#e8eef8}
 .ph-item span{display:block;font-size:11px;padding:4px 6px;color:#5b6b86;line-height:1.35}
 .ph-x{position:absolute;top:4px;left:4px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(11,44,102,.85);color:#fff;font-size:17px;line-height:1;cursor:pointer;padding:0}
+
+/* إشعارات الحالات */
+.notif-card{border:1px solid #f5c76a;background:#fffdf5}
+.notif-badge{display:inline-block;min-width:22px;text-align:center;background:#dc2626;color:#fff;border-radius:999px;font-size:12px;padding:1px 7px;margin-inline-start:6px;vertical-align:middle}
+.notif-dot{display:inline-block;min-width:18px;text-align:center;background:#dc2626;color:#fff;border-radius:999px;font-size:11px;padding:0 5px;margin-inline-start:4px}
+.notif-row{display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid #f3e6c8;padding:8px 0}
+.notif-main{display:flex;flex-direction:column;gap:2px;min-width:0}
+.notif-main b{color:#0b2c66}
+.notif-main span,.notif-main small{font-size:12px;color:#6b7a90}
+@media (max-width:560px){.notif-row{align-items:flex-start}.notif-row .ams-btn{flex:none}}
