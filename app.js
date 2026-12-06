@@ -21,6 +21,9 @@ const KIND_AR = { handover: 'تسليم وتسلّم', nursing: 'تمريض', me
 const MANAGES = { nursing: ['nurse'], doctors: ['doctor'], movement: ['driver'], gm: ['nurse', 'doctor', 'driver'] };
 const EDIT_V = ['gm', 'ceo', 'maint', 'movement'], FAULT_ROLES = ['gm', 'maint', 'movement', 'doctors', 'nursing', 'nurse', 'doctor', 'driver'];
 const S = { page: 'dash', me: null, sites: [], vehicles: [], faults: [], insp: [], cat: [], vi: [], invSum: {}, jopen: 0, staff: [], priv: {}, cases: [], vid: null, ivid: null, f: { q: '', site: '', st: '' }, siteSel: '', caseQ: '', caseFilter: 'all', caseYear: null };
+const normAr = (x) => String(x ?? '').toLowerCase().replace(/[\u064B-\u0652\u0640\u0670]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/\s+/g, ' ').trim();
+const hitQ = (q, ...vals) => { const n = normAr(q); if (!n) return true; return vals.some((v) => normAr(v).includes(n)); };
+const debounce = (fn, ms = 220) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 const $ = (s) => document.querySelector(s), esc = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const badge = (s) => `<span class="ams-badge ams-${ST[s]?.[1]}">${ST[s]?.[0] ?? s}</span>`;
 const privOf = (id) => (S.priv || {})[id] || {};
@@ -160,10 +163,11 @@ function execDash(v) {
 function vehiclesV(v) {
  if (S.vid) return vehicleV(v);
  const f = S.f; if (!f.site && S.me.site_id && !f._set) { f.site = S.me.site_id; f._set = 1; }
- const list = S.vehicles.filter((x) => (!f.q || (x.name + ' ' + (x.plate || '')).toLowerCase().includes(f.q.toLowerCase())) && (!f.site || (f.site === 'none' ? !x.site_id : x.site_id === f.site)) && (!f.st || x.status === f.st));
- v.innerHTML = `<h2 class="ams-h">السيارات (${list.length})</h2><div class="ams-filters"><input id="q" placeholder="بحث بالاسم أو رقم اللوحة" value="${esc(f.q)}"><select id="fs"><option value="">كل البريمات</option><option value="none" ${f.site === 'none' ? 'selected' : ''}>بدون بريمة</option>${S.sites.map((s) => `<option value="${s.id}" ${f.site === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select><select id="fst"><option value="">كل الحالات</option>${Object.entries(ST).map(([k, [t]]) => `<option value="${k}" ${f.st === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+ const list = S.vehicles.filter((x) => (!f.q || hitQ(f.q, x.name, x.plate)) && (!f.site || (f.site === 'none' ? !x.site_id : x.site_id === f.site)) && (!f.st || x.status === f.st));
+ v.innerHTML = `<h2 class="ams-h">السيارات (${list.length})</h2><div class="ams-filters"><input id="q" placeholder="بحث بالاسم أو رقم اللوحة" value="${esc(f.q)}"><span id="vbusy" class="muted" style="font-size:12px"></span><select id="fs"><option value="">كل البريمات</option><option value="none" ${f.site === 'none' ? 'selected' : ''}>بدون بريمة</option>${S.sites.map((s) => `<option value="${s.id}" ${f.site === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select><select id="fst"><option value="">كل الحالات</option>${Object.entries(ST).map(([k, [t]]) => `<option value="${k}" ${f.st === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
  <div class="ams-cards">${list.map((x) => `<button class="ams-card ams-vcard" data-v="${x.id}"><div class="ams-row"><b>${esc(x.name)}</b>${badge(x.status)}</div><p class="muted">اللوحة: ${esc(x.plate || 'لم تسجل بعد')}</p><p class="muted">📍 ${esc(siteName(x.site_id))}</p><p class="muted">👥 ${esc(crewShort(x) || 'بدون طاقم')}</p></button>`).join('')}</div>`;
- $('#q').oninput = (e) => { f.q = e.target.value; const p = e.target.selectionStart; vehiclesV(v); const q = $('#q'); q.focus(); q.setSelectionRange(p, p); };
+ const vgo = debounce((val, pos) => { f.q = val; vehiclesV(v); const q2 = $('#q'); if (q2) { q2.focus(); q2.setSelectionRange(pos, pos); } });
+ $('#q').oninput = (e) => { const val = e.target.value, pos = e.target.selectionStart; const b = $('#vbusy'); if (b) b.textContent = 'بيدور...'; vgo(val, pos); };
  $('#fs').onchange = (e) => { f.site = e.target.value; vehiclesV(v); }; $('#fst').onchange = (e) => { f.st = e.target.value; vehiclesV(v); };
  v.querySelectorAll('[data-v]').forEach((b) => b.onclick = () => { S.vid = b.dataset.v; render(); });
 }
@@ -182,24 +186,42 @@ function crewSel(kind, cur, id, siteId) {
  const opt = (p) => `<option value="${p.id}" ${cur === p.id ? 'selected' : ''}>${esc(p.full_name || p.username)} (${esc(p.username)})</option>`;
  return `<label>${CREW_AR[kind]}<select id="${id}"><option value="">بدون</option>${same.length ? `<optgroup label="على نفس البريمة">${same.map(opt).join('')}</optgroup>` : ''}${other.length ? `<optgroup label="باقي الفريق">${other.map(opt).join('')}</optgroup>` : ''}</select></label>`;
 }
-function vehicleV(v) {
+async function vehicleV(v) {
  const x = S.vehicles.find((a) => a.id === S.vid); const r = S.me.role; const canEdit = EDIT_V.includes(r); const crewEdit = ['gm', 'ceo'].includes(r); const mine = (S.me.site_id && S.me.site_id === x.site_id);
  const canFault = FAULT_ROLES.includes(r) && (['gm', 'maint', 'movement', 'doctors', 'nursing'].includes(r) || mine);
  const fl = S.faults.filter((f) => f.vehicle_id === x.id), il = S.insp.filter((i) => i.vehicle_id === x.id);
  const sm = S.invSum[x.id] || { total: 0, ok: 0, missing: '' };
  v.innerHTML = `<div class="ams-backbar"><button class="ams-back" id="bk">→ رجوع</button></div><div class="ams-card"><div class="ams-vhead"><h2>${esc(x.name)}</h2>${badge(x.status)}</div>
- ${canEdit ? `<div class="ams-form2" style="margin-top:12px"><label>رقم اللوحة<input id="pl" value="${esc(x.plate || '')}" placeholder="الرقم المكتوب على السيارة"></label><label>البريمة<select id="st"><option value="">بدون بريمة</option>${S.sites.map((s) => `<option value="${s.id}" ${x.site_id === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label><label>الموديل<input id="md" value="${esc(x.model || '')}"></label>${['gm', 'ceo', 'maint'].includes(r) ? `<label>الحالة<select id="sx">${Object.entries(ST).map(([k, [t]]) => `<option value="${k}" ${x.status === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}${crewEdit ? crewSel('nurse', x.nurse_id, 'cn', x.site_id) + crewSel('doctor', x.doctor_id, 'cd', x.site_id) + crewSel('driver', x.driver_id, 'cv', x.site_id) : ''}<button class="ams-btn" id="sv">حفظ</button></div>`
+ ${canEdit ? `<div class="ams-form2" style="margin-top:12px"><label>رقم اللوحة<input id="pl" value="${esc(x.plate || '')}" placeholder="الرقم المكتوب على السيارة"></label><label>البريمة<select id="st"><option value="">بدون بريمة</option>${S.sites.map((s) => `<option value="${s.id}" ${x.site_id === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label><label>الموديل<input id="md" value="${esc(x.model || '')}"></label>${['gm', 'ceo', 'maint'].includes(r) ? `<label>الحالة<select id="sx">${Object.entries(ST).map(([k, [t]]) => `<option value="${k}" ${x.status === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}<button class="ams-btn" id="sv">حفظ</button></div>`
  : `<dl class="ams-facts"><div><dt>رقم اللوحة</dt><dd>${esc(x.plate || 'لم تسجل بعد')}</dd></div><div><dt>البريمة</dt><dd>${esc(siteName(x.site_id))}</dd></div><div><dt>الموديل</dt><dd>${esc(x.model || '-')}</dd></div></dl>`}
- ${crewEdit ? '' : `<div class="crew-box"><h4>طاقم السيارة</h4><div class="crew-chips">${crewChips(x)}</div></div>`}
+ <div class="ams-card"><div class="ams-row"><h3>طاقم السيارة</h3>${crewEdit ? '<span class="muted">اختار الاسم وبيتحفظ على طول</span>' : ''}</div>
+  ${crewEdit ? `<div class="ams-form2" style="margin-top:8px">${crewSel('nurse', x.nurse_id, 'cn', x.site_id)}${crewSel('doctor', x.doctor_id, 'cd', x.site_id)}${crewSel('driver', x.driver_id, 'cv', x.site_id)}</div>` : `<div class="crew-chips">${crewChips(x)}</div>`}
+  <div id="clogbox" style="margin-top:8px"><p class="muted">جاري تحميل سجل الطاقم...</p></div></div>
  ${canFault ? '<button class="ams-btn red" id="fa" style="margin-top:12px">⚠️ تسجيل عطل</button>' : ''}</div>
  <div class="ams-card"><div class="ams-row"><h3>العهدة (${sm.ok} من ${sm.total})</h3><button class="ams-btn sm ghost" id="invgo">فتح العهدة</button></div><p class="muted">الأصناف الناقصة: ${esc(sm.missing ? String(sm.missing).split('، ').slice(0, 6).join('، ') : 'لا شيء')}</p>${Number(sm.expired) ? `<p class="ams-exp">⚠️ ${sm.expired} صنف منتهي الصلاحية</p>` : ''}${Number(sm.soon_exp) ? `<p class="ams-soon">⏳ ${sm.soon_exp} صنف قرب انتهاء الصلاحية</p>` : ''}</div>
  <div class="ams-card"><h3>الأعطال (${fl.length})</h3>${fl.map((f) => `<p>${f.status === 'resolved' ? '✅' : '🛠️'} ${esc(f.description)} <span class="muted">- ${SEV[f.severity]} - ${FST[f.status]} - ${fmt(f.created_at)}</span></p>`).join('') || '<p class="muted">لا أعطال</p>'}</div>
- <div class="ams-card"><h3>سجل الفحوصات (${il.length})</h3><ul class="ams-hist">${il.map((i) => `<li><div class="ams-row"><b>فحص ${KIND_AR[i.kind]}</b>${badge(i.result)}</div><p class="muted">${fmt(i.created_at)} ${i.notes ? '- ' + esc(i.notes) : ''}</p></li>`).join('') || '<li class="muted">لا فحوصات بعد</li>'}</ul></div>`;
+ <div class="ams-card"><h3>سجل الفحوصات (${il.length})</h3><ul class="ams-hist">${il.map((i) => `<li><div class="ams-row"><b>فحص ${KIND_AR[i.kind]}</b>${badge(i.result)}</div><p class="muted">${fmt(i.created_at)}${i.inspector ? ' · ' + esc(staffName(i.inspector) || '') : ''} ${i.notes ? '- ' + esc(i.notes) : ''}</p></li>`).join('') || '<li class="muted">لا فحوصات بعد</li>'}</ul></div>`;
  $('#bk').onclick = () => { S.vid = null; render(); };
  $('#invgo').onclick = () => { S.page = 'inv'; S.ivid = x.id; render(); };
+ if (crewEdit) {
+  [['nurse', 'cn'], ['doctor', 'cd'], ['driver', 'cv']].forEach(([k, id]) => {
+   const el = $('#' + id); if (!el) return;
+   el.onchange = async () => {
+    const val = el.value || null;
+    const { error } = await sb.from('vehicles').update({ [k + '_id']: val, updated_at: new Date().toISOString() }).eq('id', x.id);
+    if (error) return toast('تعذر الحفظ: ' + error.message);
+    toast('تم تحديث الطاقم'); await loadAll(); render();
+   };
+  });
+ }
+ const clogBox = v.querySelector('#clogbox');
+ if (clogBox) {
+  const { data: lg } = await sb.from('vehicle_crew_log').select('*').eq('vehicle_id', x.id).order('created_at', { ascending: false }).limit(15);
+  const lgRows = lg || [];
+  clogBox.innerHTML = '<h4 style="margin:6px 0 4px">سجل الطاقم</h4>' + (lgRows.length ? `<ul class="ams-hist">${lgRows.map((r0) => `<li><b>${CREW_AR[r0.role] || r0.role}:</b> ${esc(staffName(r0.profile_id) || 'بدون')} <span class="muted">(بدل ${esc(staffName(r0.prev_profile_id) || 'بدون')}) · ${fmt(r0.created_at)}${r0.by_id ? ' · بواسطة ' + esc(staffName(r0.by_id) || '—') : ''}</span></li>`).join('')}</ul>` : '<p class="muted">مفيش تغييرات مسجلة بعد</p>');
+ }
  if (canEdit) $('#sv').onclick = async () => {
   const upd = { plate: $('#pl').value.trim() || null, site_id: $('#st').value || null, model: $('#md').value.trim() || null, updated_at: new Date().toISOString() }; if ($('#sx')) upd.status = $('#sx').value;
-  if (crewEdit) { upd.nurse_id = $('#cn').value || null; upd.doctor_id = $('#cd').value || null; upd.driver_id = $('#cv').value || null; }
   const { error } = await sb.from('vehicles').update(upd).eq('id', x.id); if (error) return toast(error.message.includes('duplicate') ? 'رقم اللوحة مسجل لسيارة أخرى' : 'تعذر الحفظ: ' + error.message);
   toast('تم الحفظ'); await loadAll(); render(); };
  if (canFault) $('#fa').onclick = () => faultModal(x);
@@ -211,15 +233,16 @@ const fmtD = (d) => (d ? new Date(d + 'T00:00:00').toLocaleDateString('ar-EG', {
 const dayDiff = (d) => Math.round((new Date(d + 'T00:00:00') - new Date(today() + 'T00:00:00')) / 86400000);
 const expInfo = (d) => { if (!d) return null; const n = dayDiff(d); if (n < 0) return { cls: 'ams-exp', txt: 'منتهي من ' + Math.abs(n) + ' يوم' }; if (n <= 30) return { cls: 'ams-soon', txt: n === 0 ? 'ينتهي اليوم' : 'قرب الانتهاء (' + n + ' يوم)' }; return null; };
 const isOk = (s) => s === 'موجود' || s === 'يعمل';
+const onCrew = (x, id) => !!(id && (x.nurse_id === id || x.doctor_id === id || x.driver_id === id));
 const myVehicles = () => {
   const r = S.me.role;
-  if (['nurse', 'doctor'].includes(r)) return S.vehicles.filter((x) => x.site_id && x.site_id === S.me.site_id);
+  if (['nurse', 'doctor'].includes(r)) return S.vehicles.filter((x) => onCrew(x, S.me.id));
   return S.vehicles;
 };
 const canEditInv = (x) => {
   const r = S.me.role;
   if (['gm', 'ceo'].includes(r)) return true;
-  return ['nurse', 'doctor'].includes(r) && !!x.site_id && x.site_id === S.me.site_id;
+  return ['nurse', 'doctor'].includes(r) && onCrew(x, S.me.id);
 };
 const catOf = (id) => S.cat.find((c) => c.id === id) || {};
 const itemName = (r) => (r.is_custom ? (r.custom_name || 'صنف مضاف') : (catOf(r.catalog_id).name || 'صنف'));
@@ -272,8 +295,11 @@ async function invV(v) {
   card.innerHTML = `<div class="ams-row"><h3>${esc(x.name)} <span class="muted">${esc(siteName(x.site_id))}</span></h3><span class="ams-code">${ok} من ${rows.length}</span></div>
     ${exp ? `<p class="ams-exp">⚠️ ${exp} صنف منتهي الصلاحية</p>` : ''}${soon ? `<p class="ams-soon">⏳ ${soon} صنف قرب انتهاء الصلاحية</p>` : ''}
     <p class="muted">اضغط على أي صنف لتسجيل حالته وكميته وتاريخ صلاحيته.</p>
+    <div class="ams-filters" style="grid-template-columns:1fr"><input id="iq" placeholder="بحث باسم الصنف" value="${esc(S.invQ || '')}"><span id="ibusy" class="muted" style="font-size:12px"></span></div>
     ${editable ? '<div class="ams-row" style="gap:8px;margin:6px 0 10px"><button class="ams-btn sm" id="invadd">+ إضافة صنف للسيارة</button><button class="ams-btn sm ghost" id="invall">تحديد الكل موجود</button></div>' : ''}
-    ${invTable(rows, editable)}`;
+    ${invTable(rows.filter((r) => !S.invQ || hitQ(S.invQ, itemName(r))), editable)}`;
+  const igo = debounce((val, pos) => { S.invQ = val; invV(v); const n2 = document.querySelector('#iq'); if (n2) { n2.focus(); n2.setSelectionRange(pos, pos); } });
+  card.querySelector('#iq').oninput = (e) => { const val = e.target.value, pos = e.target.selectionStart; const b = card.querySelector('#ibusy'); if (b) b.textContent = 'بيدور...'; igo(val, pos); };
   if (!editable) return;
   card.querySelector('#invadd').onclick = () => addItemModal(x);
   card.querySelector('#invall').onclick = async () => {
@@ -388,7 +414,7 @@ function sitesV(v) {
 
 function faultsV(v) {
  const r = S.me.role, mgr = ['gm', 'maint'].includes(r); const open = S.faults.filter((f) => f.status !== 'resolved'), done = S.faults.filter((f) => f.status === 'resolved');
- const row = (f) => { const x = S.vehicles.find((a) => a.id === f.vehicle_id); return `<div class="ams-card"><div class="ams-row"><b>${esc(x?.name)} <span class="muted">${esc(siteName(x?.site_id))}</span></b><span class="ams-badge ${f.severity === 'major' ? 'ams-notready' : 'ams-warn'}">${SEV[f.severity]}</span></div><p>${esc(f.description)}</p><p class="muted">${FST[f.status]} - ${fmt(f.created_at)} - بلغ: ${ROLE[f.reporter_role] || '-'}</p>${mgr && f.status !== 'resolved' ? `<div class="ams-row"><button class="ams-btn sm ghost" data-ip="${f.id}">جاري الإصلاح</button><button class="ams-btn sm" data-rs="${f.id}">تم الإصلاح</button></div>` : ''}</div>`; };
+ const row = (f) => { const x = S.vehicles.find((a) => a.id === f.vehicle_id); return `<div class="ams-card"><div class="ams-row"><b>${esc(x?.name)} <span class="muted">${esc(siteName(x?.site_id))}</span></b><span class="ams-badge ${f.severity === 'major' ? 'ams-notready' : 'ams-warn'}">${SEV[f.severity]}</span></div><p>${esc(f.description)}</p><p class="muted">${FST[f.status]} - ${fmt(f.created_at)} - بلغ: ${esc(staffName(f.reported_by) || ROLE[f.reporter_role] || '-')}</p>${mgr && f.status !== 'resolved' ? `<div class="ams-row"><button class="ams-btn sm ghost" data-ip="${f.id}">جاري الإصلاح</button><button class="ams-btn sm" data-rs="${f.id}">تم الإصلاح</button></div>` : ''}</div>`; };
  v.innerHTML = `<h2 class="ams-h">${mgr ? 'قائمة الصيانة' : 'الأعطال'} (${open.length} مفتوح)</h2>${open.map(row).join('') || '<div class="ams-card muted">لا توجد أعطال مفتوحة</div>'}${done.length ? `<h3>تم إصلاحها</h3>${done.slice(0, 20).map(row).join('')}` : ''}`;
  v.querySelectorAll('[data-ip]').forEach((b) => b.onclick = async () => { await sb.from('faults').update({ status: 'in_progress' }).eq('id', b.dataset.ip); const f = S.faults.find((a) => a.id === b.dataset.ip); await sb.from('vehicles').update({ status: 'UNDER MAINTENANCE' }).eq('id', f.vehicle_id); await loadAll(); render(); });
  v.querySelectorAll('[data-rs]').forEach((b) => b.onclick = () => { const f = S.faults.find((a) => a.id === b.dataset.rs); const x = S.vehicles.find((a) => a.id === f.vehicle_id);
@@ -407,8 +433,8 @@ function inspCalc(ans, shortages) {
 async function inspectV(v) {
   const r = S.me.role;
   let vs = S.vehicles;
-  if (['nurse', 'doctor'].includes(r)) vs = vs.filter((x) => x.site_id && x.site_id === S.me.site_id);
-  if (['nurse', 'doctor'].includes(r) && !S.me.site_id) { v.innerHTML = '<h2 class="ams-h">الفحص</h2><div class="ams-card">لم يتم تعيينك على بريمة بعد. تواصل مع مديرك.</div>'; return; }
+  if (['nurse', 'doctor'].includes(r)) vs = vs.filter((x) => onCrew(x, S.me.id));
+  if (['nurse', 'doctor'].includes(r) && !vs.length) { v.innerHTML = '<h2 class="ams-h">الفحص</h2><div class="ams-card">مش متعين على سيارة لسه. لما المدير يحطك على سيارة هتلاقيها هنا.</div>'; return; }
   const ans = S.ans || (S.ans = {});
   const x = vs.find((a) => a.id === S.ivSel);
   v.innerHTML = `<h2 class="ams-h">فحص التسليم والتسلّم</h2>
@@ -506,13 +532,13 @@ const staffLine = (p) => `<p class="muted">📞 ${esc(privOf(p.id).phone || 'غ�
 function teamV(v) {
  const all = S.staff || [];
  const isMgr = (p) => ['gm', 'ceo', 'doctors', 'nursing', 'maint', 'movement'].includes(p.role);
- const cur = S.teamTab || 'all', q = (S.teamQ || '').toLowerCase();
+ const cur = S.teamTab || 'all', q = S.teamQ || '';
  const cnt = (r) => all.filter((p) => p.role === r).length;
  const canEdit = ['gm', 'ceo'].includes(S.me.role);
- const hay = (p) => ((p.full_name || '') + ' ' + (p.username || '') + ' ' + (privOf(p.id).phone || '') + ' ' + (privOf(p.id).national_id || '')).toLowerCase();
+ const hay = (p) => [p.full_name, p.username, privOf(p.id).phone, privOf(p.id).national_id];
  const list = all.filter((p) => {
   if (cur === 'mgr') { if (!isMgr(p)) return false; } else if (cur !== 'all' && p.role !== cur) return false;
-  return !q || hay(p).includes(q);
+  return !q || hitQ(q, ...hay(p));
  }).sort((a, b) => String(a.full_name || '').localeCompare(String(b.full_name || ''), 'ar'));
  const tabs = [['all', 'الكل'], ['doctor', 'الأطباء'], ['nurse', 'التمريض'], ['driver', 'السائقين'], ['mgr', 'الإدارة']];
  v.innerHTML = `<h2 class="ams-h">الموظفون (${all.length})</h2>
@@ -523,7 +549,7 @@ function teamV(v) {
   <div class="team-chip">🗂️ الإدارة <b>${all.filter(isMgr).length}</b></div>
  </div>
  <div class="team-tabs">${tabs.map(([k, t]) => `<button data-t="${k}" class="${cur === k ? 'on' : ''}">${t}</button>`).join('')}</div>
- <div class="ams-filters" style="grid-template-columns:1fr"><input id="tq" placeholder="بحث بالاسم أو الرقم الوظيفي أو الهاتف أو الرقم القومي" value="${esc(S.teamQ || '')}"></div>
+ <div class="ams-filters" style="grid-template-columns:1fr"><input id="tq" placeholder="بحث بالاسم أو الرقم الوظيفي أو الهاتف أو الرقم القومي" value="${esc(S.teamQ || '')}"><span id="tbusy" class="muted" style="font-size:12px"></span></div>
  ${canEdit ? `<div class="ams-card"><h3>إضافة مستخدم جديد</h3><div class="ams-form2">
    <label>الوظيفة<select id="nr"><option value="doctor">طبيب</option><option value="nurse">ممرض</option><option value="driver">سائق</option></select></label>
    <label>الاسم<input id="nn" placeholder="اسم الموظف"></label>
@@ -541,7 +567,8 @@ function teamV(v) {
    ${canEdit && !isMgr(p) ? `<div class="ams-row" style="margin-top:6px;flex-wrap:wrap;gap:8px"><select data-pa="${p.id}" style="max-width:170px;font:inherit;padding:8px;border:1px solid #c8d5ea;border-radius:10px"><option value="">بدون بريمة</option>${S.sites.map((s) => `<option value="${s.id}" ${p.site_id === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select><select data-pr="${p.id}" style="max-width:130px;font:inherit;padding:8px;border:1px solid #c8d5ea;border-radius:10px"><option value="nurse" ${p.role === 'nurse' ? 'selected' : ''}>ممرض</option><option value="doctor" ${p.role === 'doctor' ? 'selected' : ''}>طبيب</option><option value="driver" ${p.role === 'driver' ? 'selected' : ''}>سائق</option></select><button class="ams-btn sm ghost" data-ed="${p.id}">تعديل البيانات</button><button class="ams-btn sm ghost" data-rp="${p.id}">كلمة مرور جديدة</button></div>` : ''}
  </div>`).join('') || (q ? emptyCard('مفيش نتائج للبحث', 'جرّب اسم تاني أو رقم وظيفي أو رقم هاتف.', '<button class="ams-btn sm ghost" id="tclear">مسح البحث</button>') : emptyCard('مفيش حد في القسم ده', 'اختار قسم تاني من فوق، أو ضيف موظف جديد من الخانة اللي فوق.'))}</div>`;
  v.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { S.teamTab = b.dataset.t; teamV(v); });
- $('#tq').oninput = (e) => { S.teamQ = e.target.value; const p = e.target.selectionStart; teamV(v); const n = $('#tq'); n.focus(); n.setSelectionRange(p, p); };
+ const tgo = debounce((val, pos) => { S.teamQ = val; teamV(v); const n = $('#tq'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } });
+ $('#tq').oninput = (e) => { const val = e.target.value, pos = e.target.selectionStart; const b = $('#tbusy'); if (b) b.textContent = 'بيدور...'; tgo(val, pos); };
  if ($('#tclear')) $('#tclear').onclick = () => { S.teamQ = ''; teamV(v); };
  v.querySelectorAll('[data-pa]').forEach((s) => s.onchange = async () => { const { error } = await sb.from('profiles').update({ site_id: s.value || null }).eq('id', s.dataset.pa); if (error) return toast(error.message); toast('تم تحديث البريمة'); await loadAll(); teamV(v); });
  v.querySelectorAll('[data-pr]').forEach((s) => s.onchange = async () => { const { error } = await sb.from('profiles').update({ role: s.value }).eq('id', s.dataset.pr); if (error) return toast('تعذر تغيير الوظيفة: ' + error.message); toast('تم تغيير الوظيفة'); await loadAll(); teamV(v); });
@@ -556,13 +583,14 @@ function teamV(v) {
 function staffV(v) {
  const roles = MANAGES[S.me.role]; const f = S.siteSel; const mine = S.staff.filter((p) => roles.includes(p.role));
  const q = (S.staffQ || '').toLowerCase();
- const hay = (p) => ((p.full_name || '') + ' ' + (p.username || '') + ' ' + (privOf(p.id).phone || '') + ' ' + (privOf(p.id).national_id || '')).toLowerCase();
- const list = mine.filter((p) => (!f || p.site_id === f) && (!q || hay(p).includes(q)));
+ const hay = (p) => [p.full_name, p.username, privOf(p.id).phone, privOf(p.id).national_id];
+ const list = mine.filter((p) => (!f || p.site_id === f) && (!q || hitQ(q, ...hay(p))));
  v.innerHTML = `<h2 class="ams-h">الفريق (${mine.length})</h2><div class="ams-card"><h3>إضافة فرد جديد</h3><div class="ams-form2">${roles.length > 1 ? `<label>الوظيفة<select id="nr">${roles.map((r) => `<option value="${r}">${ROLE[r]}</option>`).join('')}</select></label>` : ''}<label>الاسم<input id="nn" placeholder="اسم الفرد"></label><label>الرقم الوظيفي<input id="ne" placeholder="مثال: 1001"></label><label>رقم الهاتف<input id="np" inputmode="tel" placeholder="01xxxxxxxxx"></label><label>الرقم القومي<input id="ni" inputmode="numeric" placeholder="14 رقم"></label><label>البريمة<select id="ns"><option value="">بدون بريمة</option>${S.sites.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></label><button class="ams-btn" id="na">إنشاء حساب</button></div><p class="muted">الاسم والرقم الوظيفي والهاتف والرقم القومي بيتسجلوا مع بعض. الرقم الوظيفي وكلمة المرور تظهران مرة واحدة بعد الإنشاء، سلمهما للفرد.</p></div>
  <div class="ams-filters" style="grid-template-columns:1fr 1fr"><select id="fl"><option value="">كل البريمات</option>${S.sites.map((s) => `<option value="${s.id}" ${f === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select><input id="sq" placeholder="بحث بالاسم أو الهاتف أو الرقم القومي" value="${esc(S.staffQ || '')}"></div>
  <div class="ams-cards">${list.map((p) => `<div class="ams-card"><div class="ams-row"><b>${esc(p.full_name)} <span class="ams-code">${esc(p.username)}</span></b><span class="muted">${ROLE[p.role]}</span></div>${staffLine(p)}<p class="muted">📍 ${esc(p.site_id ? siteName(p.site_id) : 'بدون بريمة')}</p><div class="ams-row" style="margin-top:8px;flex-wrap:wrap;gap:8px"><select data-pa="${p.id}" style="max-width:200px;font:inherit;padding:8px;border:1px solid #c8d5ea;border-radius:10px"><option value="">بدون بريمة</option>${S.sites.map((s) => `<option value="${s.id}" ${p.site_id === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select><button class="ams-btn sm ghost" data-ed="${p.id}">تعديل البيانات</button><button class="ams-btn sm ghost" data-rp="${p.id}">إعادة تعيين كلمة المرور</button></div></div>`).join('') || (q ? emptyCard('مفيش نتائج للبحث', 'جرّب اسم تاني أو رقم هاتف أو رقم قومي.', '<button class="ams-btn sm ghost" id="sclear">مسح البحث</button>') : emptyCard('مفيش أفراد لسه', 'ضيف أول فرد من الخانة اللي فوق، واختار له بريمة.'))}</div>`;
  $('#fl').onchange = (e) => { S.siteSel = e.target.value; staffV(v); };
- $('#sq').oninput = (e) => { S.staffQ = e.target.value; const pos = e.target.selectionStart; staffV(v); const n = $('#sq'); n.focus(); n.setSelectionRange(pos, pos); };
+ const sgo = debounce((val, pos) => { S.staffQ = val; staffV(v); const n = $('#sq'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } });
+ $('#sq').oninput = (e) => { const val = e.target.value, pos = e.target.selectionStart; const b = $('#sbusy'); if (b) b.textContent = 'بيدور...'; sgo(val, pos); };
  if ($('#sclear')) $('#sclear').onclick = () => { S.staffQ = ''; staffV(v); };
  v.querySelectorAll('[data-pa]').forEach((s) => s.onchange = async () => { const { error } = await sb.from('profiles').update({ site_id: s.value || null }).eq('id', s.dataset.pa); if (error) return toast(error.message); toast('تم نقل الفرد'); await loadAll(); staffV(v); });
  v.querySelectorAll('[data-ed]').forEach((b) => b.onclick = () => editStaff(mine.find((x) => x.id === b.dataset.ed), () => staffV(v)));
@@ -635,8 +663,8 @@ function newCase() {
 }
 
 function casesV(v) {
- const q = (S.caseQ || '').toLowerCase(), fl = S.caseFilter || 'all', all = S.cases || [];
- const list = all.filter((c) => (fl === 'all' || c.status === fl) && (!q || ((c.case_name || '') + ' ' + (c.national_id || '') + ' ' + (c.phone || '') + ' ' + (c.case_no || '')).toLowerCase().includes(q)));
+ const q = S.caseQ || '', fl = S.caseFilter || 'all', all = S.cases || [];
+ const list = all.filter((c) => (fl === 'all' || c.status === fl) && (!q || hitQ(q, c.case_name, c.national_id, c.phone, c.case_no)));
  const canAdd = ['nurse', 'doctor', 'gm', 'ceo'].includes(S.me.role);
  const open = all.filter((c) => c.status === 'open').length;
  const now = new Date(), ym = now.toISOString().slice(0, 7), ys = String(now.getFullYear());
@@ -658,12 +686,13 @@ function casesV(v) {
   <div class="team-chip">✅ مغلقة <b>${all.length - open}</b></div>
   <div class="team-chip">📅 هذا الشهر <b>${monthN}</b></div>
  </div>
- <div class="ams-filters" style="grid-template-columns:2fr 1fr auto"><input id="cq" placeholder="بحث بالاسم أو رقم الحالة أو الرقم القومي" value="${esc(S.caseQ || '')}"><select id="cf"><option value="all" ${fl === 'all' ? 'selected' : ''}>كل الحالات</option><option value="open" ${fl === 'open' ? 'selected' : ''}>مفتوحة</option><option value="closed" ${fl === 'closed' ? 'selected' : ''}>مغلقة</option></select>${canAdd ? '<button class="ams-btn" id="cnew">+ حالة جديدة</button>' : '<span></span>'}</div>
- ${list.length ? list.map((c) => `<div class="ams-card"><div class="ams-row"><b>#${c.case_no} · ${esc(c.case_name)}</b><span class="ams-badge ${c.status === 'closed' ? 'ams-ready' : 'ams-warn'}">${c.status === 'closed' ? 'مغلقة' : 'مفتوحة'}</span></div><p class="muted">${fmt(c.created_at)} · ${esc(siteName(c.site_id))}${c.vehicle_id ? ' · ' + esc(vName(c.vehicle_id)) : ''}</p><div class="ams-row" style="margin-top:8px"><button class="ams-btn sm" data-oc="${c.id}">عرض الحالة</button></div></div>`).join('') : '<div class="ams-card muted">لا توجد حالات مطابقة</div>'}
+ <div class="ams-filters" style="grid-template-columns:2fr 1fr auto"><input id="cq" placeholder="بحث بالاسم أو رقم الحالة أو الرقم القومي" value="${esc(S.caseQ || '')}"><span id="cbusy" class="muted" style="font-size:12px"></span><select id="cf"><option value="all" ${fl === 'all' ? 'selected' : ''}>كل الحالات</option><option value="open" ${fl === 'open' ? 'selected' : ''}>مفتوحة</option><option value="closed" ${fl === 'closed' ? 'selected' : ''}>مغلقة</option></select>${canAdd ? '<button class="ams-btn" id="cnew">+ حالة جديدة</button>' : '<span></span>'}</div>
+ ${list.length ? list.map((c) => `<div class="ams-card"><div class="ams-row"><b>#${c.case_no} · ${esc(c.case_name)}</b><span class="ams-badge ${c.status === 'closed' ? 'ams-ready' : 'ams-warn'}">${c.status === 'closed' ? 'مغلقة' : 'مفتوحة'}</span></div><p class="muted">${fmt(c.created_at)} · ${esc(siteName(c.site_id))}${c.vehicle_id ? ' · ' + esc(vName(c.vehicle_id)) : ''}${c.created_by ? ' · بواسطة ' + esc(staffName(c.created_by) || '—') : ''}</p><div class="ams-row" style="margin-top:8px"><button class="ams-btn sm" data-oc="${c.id}">عرض الحالة</button></div></div>`).join('') : '<div class="ams-card muted">لا توجد حالات مطابقة</div>'}
  <div class="ams-card"><h3>التقرير الشهري والسنوي</h3><div class="ams-filters" style="grid-template-columns:1fr"><select id="cy">${years.sort().reverse().map((y) => `<option value="${y}" ${y === yr ? 'selected' : ''}>${y}</option>`).join('')}</select></div>
   <div style="margin-top:10px">${rows}</div>
   <p class="muted" style="margin-top:8px">إجمالي ${yr}: <b>${yearTotal}</b> حالة · إجمالي ${ys}: <b>${yearN}</b> حالة</p></div>`;
- if ($('#cq')) $('#cq').oninput = (e) => { S.caseQ = e.target.value; const p = e.target.selectionStart; casesV(v); const n = $('#cq'); n.focus(); n.setSelectionRange(p, p); };
+ const cgo = debounce((val, pos) => { S.caseQ = val; casesV(v); const n = $('#cq'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } });
+ if ($('#cq')) $('#cq').oninput = (e) => { const val = e.target.value, pos = e.target.selectionStart; const b = $('#cbusy'); if (b) b.textContent = 'بيدور...'; cgo(val, pos); };
  if ($('#cf')) $('#cf').onchange = (e) => { S.caseFilter = e.target.value; casesV(v); };
  if ($('#cy')) $('#cy').onchange = (e) => { S.caseYear = e.target.value; casesV(v); };
  if ($('#cnew')) $('#cnew').onclick = () => newCase();
@@ -674,10 +703,17 @@ function crewV(v) {
  const veh = S.vehicles, f = S.crewRig || '';
  const list = veh.filter((x) => !f || (f === 'none' ? !x.site_id : x.site_id === f));
  const miss = veh.filter((x) => !crewFull(x)).length;
+ const rigSum = [...S.sites.map((s2) => ({ id: s2.id, name: s2.name })), { id: '', name: 'بدون بريمة' }].map((rg) => {
+  const vs2 = veh.filter((x) => (rg.id ? x.site_id === rg.id : !x.site_id));
+  if (!vs2.length) return '';
+  const names = (k) => [...new Set(vs2.map((x) => staffName(x[k + '_id'])).filter(Boolean))].join('، ') || '—';
+  return '<div style="border-top:1px solid #eef3fa;padding:6px 0"><b>' + esc(rg.name) + '</b> <span class="muted">(' + vs2.length + ' سيارة)</span><p class="muted">💉 ' + esc(names('nurse')) + '<br>👨‍⚕️ ' + esc(names('doctor')) + '<br>🚑 ' + esc(names('driver')) + '</p></div>';
+ }).join('');
  const state = (x) => crewFull(x) ? '✅ الطاقم كامل' : '⚠️ ناقص: ' + CREW_KEYS.filter((k) => !x[k + '_id']).map((k) => CREW_AR[k]).join(' · ');
  v.innerHTML = `<h2 class="ams-h">طواقم السيارات (${veh.length})</h2>
  <div class="ams-filters" style="grid-template-columns:1fr"><select id="cr"><option value="">كل البريمات</option><option value="none" ${f === 'none' ? 'selected' : ''}>بدون بريمة</option>${S.sites.map((s) => `<option value="${s.id}" ${f === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>
  <div class="ams-card"><h3>كيف تحدد الطاقم</h3><p class="muted">لكل سيارة اختار الممرض والطبيب والسائق من القوائم. الحفظ بيحصل لوحده أول ما تختار، مفيش زرار حفظ. الأسماء اللي على نفس بريمة السيارة بتظهر الأول.</p><p class="${miss ? 'crew-warn' : 'crew-ok'}">${miss ? `⚠️ ${miss} سيارة طاقمها لسه ناقص` : '✅ كل السيارات طاقمها مكتمل'}</p></div>
+ <div class="ams-card"><h3>الطاقم على كل بريمة</h3>${rigSum || '<p class="muted">لا بيانات</p>'}</div>
  <div class="crew-list">${list.map((x) => `<div class="ams-card crew-card"><div class="ams-row"><b>${esc(x.name)}</b><span class="muted">${esc(siteName(x.site_id))}</span></div><div class="ams-form2" style="margin-top:10px">${crewSel('nurse', x.nurse_id, 'n_' + x.id, x.site_id)}${crewSel('doctor', x.doctor_id, 'd_' + x.id, x.site_id)}${crewSel('driver', x.driver_id, 'r_' + x.id, x.site_id)}</div><p class="crew-state" data-st="${x.id}">${state(x)}</p></div>`).join('') || '<div class="ams-card muted">لا سيارات في هذا البريمة</div>'}</div>`;
  $('#cr').onchange = (e) => { S.crewRig = e.target.value; crewV(v); };
  const save = async (x, patch) => {
