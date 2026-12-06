@@ -122,13 +122,13 @@ export async function openImport({ file, sites, staff, modal, toast, onDone }) {
 
   const m = modal('<div id="impwrap"></div>');
   const wrap = m.querySelector('#impwrap');
-  const sel = (k) => `<select data-map="${k}" style="font:inherit;padding:8px;border:1px solid #c8d5ea;border-radius:10px;min-height:40px;width:100%"><option value="-1">— بدون —</option>${headers.map((h, i) => `<option value="${i}" ${map[k] === i ? 'selected' : ''}>${esc(h || 'عمود ' + (i + 1))}</option>`).join('')}</select>`;
+  const sel = (k) => `<select data-map="${k}" style="font:inherit;padding:8px;border:1px solid #c8d5ea;border-radius:10px;min-height:40px;width:100%;max-width:100%;min-width:0"><option value="-1">— بدون —</option>${headers.map((h, i) => `<option value="${i}" ${map[k] === i ? 'selected' : ''}>${esc(h || 'عمود ' + (i + 1))}</option>`).join('')}</select>`;
 
   const render = () => {
     const ok = items.filter((x) => x.ok).length, bad = items.length - ok;
     wrap.innerHTML = `<h3>استيراد الموظفين - ${esc(file.name)}</h3>
       <p class="muted">الملف فيه ${dataRows.length} صف. اختار أي عمود في ملفك يقابل كل خانة، وبعدها راجع القائمة.</p>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:12px;min-width:0">${FIELDS.map(([k, t]) => `<label style="display:grid;gap:4px;font-size:12.5px;color:#43587a">${t}${sel(k)}</label>`).join('')}</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:12px;min-width:0">${FIELDS.map(([k, t]) => `<label style="display:grid;gap:4px;font-size:12.5px;color:#43587a;min-width:0;overflow:hidden">${t}${sel(k)}</label>`).join('')}</div>
       <div class="ams-row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px">
         <span class="ams-badge ams-ready">جاهز: ${ok}</span>
         <span class="ams-badge ${bad ? 'ams-notready' : 'ams-ready'}">فيه مشكلة: ${bad}</span>
