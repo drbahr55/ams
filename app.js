@@ -39,7 +39,7 @@ async function loadAll() {
  S.faults = f.data || []; S.insp = i.data || [];
  { const sp = (a) => [(a || []).filter((x) => !x.archived_at), (a || []).filter((x) => x.archived_at)]; let q1 = sp(S.vehicles); S.vehicles = q1[0]; S.vehArch = q1[1]; q1 = sp(S.sites); S.sites = q1[0]; S.sitesArch = q1[1]; }
  { const c = await sb.from('catalog_items').select('*').order('ord'); S.cat = (c.data || []).filter((x) => !x.archived_at); S.catArch = (c.data || []).filter((x) => x.archived_at); const s2 = await sb.from('v_vehicle_inv').select('*'); S.invSum = {}; (s2.data || []).forEach((q) => { S.invSum[q.vehicle_id] = q; }); }
- if (['gm', 'ceo', 'doctors', 'nursing', 'nurse', 'doctor'].includes(S.me.role)) { const c = await sb.from('cases').select('*').order('created_at', { ascending: false }).limit(1000); S.cases = c.data || []; } else { S.cases = []; }
+ if (['gm', 'ceo', 'doctors', 'nursing', 'nurse', 'doctor'].includes(S.me.role)) { const c = await sb.from('cases').select('*').order('created_at', { ascending: false }).limit(1000); S.cases = c.data || []; const rd = await sb.from('case_reads').select('case_id'); S.reads = new Set((rd.data || []).map((r) => r.case_id)); } else { S.cases = []; S.reads = new Set(); }
  if (['gm', 'ceo'].includes(S.me.role)) { const p = await sb.from('profiles').select('*').order('username'); S.staff = (p.data || []).filter((x) => !x.archived_at).sort((a, b) => a.username.localeCompare(b.username, 'en', { numeric: true })); }
  else if ((MANAGES[S.me.role] || []).length) { const p = await sb.from('profiles').select('*').in('role', MANAGES[S.me.role]).order('username'); S.staff = (p.data || []).filter((x) => !x.archived_at).sort((a, b) => a.username.localeCompare(b.username, 'en', { numeric: true })); }
  if (['gm', 'ceo'].includes(S.me.role) || (MANAGES[S.me.role] || []).length) { const pv = await sb.from('staff_private').select('*'); S.priv = {}; (pv.data || []).forEach((r) => { S.priv[r.profile_id] = r; }); } else { S.priv = {}; }
@@ -83,7 +83,7 @@ function moreSheet(items) {
 }
 function render() {
  const nav = NAV(); const m = S.me; const prim = navPrimary(nav); const rest = nav.filter(([k]) => !prim.some(([p]) => p === k));
- $('#app').innerHTML = `<div class="ams-app"><aside class="ams-side"><div class="ams-logo"><img src="logo.png"></div><div class="ams-sys">AMS<small>نظام إدارة الإسعاف</small></div><nav>${nav.map(([k, i, t]) => `<button data-p="${k}" class="${S.page === k ? 'on' : ''}">${i} ${t}</button>`).join('')}</nav>
+ $('#app').innerHTML = `<div class="ams-app"><aside class="ams-side"><div class="ams-logo"><img src="logo.png"></div><div class="ams-sys">AMS<small>نظام إدارة الإسعاف</small></div><nav>${nav.map(([k, i, t]) => `<button data-p="${k}" class="${S.page === k ? 'on' : ''}">${i} ${t}${k === 'dash' && unreadCases().length ? ` <span class="notif-dot">${unreadCases().length}</span>` : ''}</button>`).join('')}</nav>
  <div class="ams-user"><b>${esc(m.full_name || m.username)}</b><small>${ROLE[m.role]}${m.site_id ? ' - ' + esc(siteName(m.site_id)) : ''}</small><button id="out">خروج</button></div></aside>
  <main class="ams-main"><div class="ams-top"><img class="ams-toplogo" src="logo.png"><div><h1>AMS</h1><p>${ROLE[m.role]}${m.site_id ? ' - ' + esc(siteName(m.site_id)) : ''}</p></div><button class="ams-out" id="out2">خروج</button></div><div id="view"></div></main>
  <nav class="ams-tabs">${prim.map(([k, i, t]) => `<button data-p="${k}" class="${S.page === k ? 'on' : ''}"><span>${i}</span>${t}</button>`).join('')}${rest.length ? `<button data-more="1" class="${rest.some(([k]) => k === S.page) ? 'on' : ''}"><span>⋯</span>المزيد</button>` : ''}</nav></div>`;
@@ -96,10 +96,11 @@ function dash(v) {
  if (['gm', 'ceo'].includes(S.me.role)) return execDash(v);
  const c = {}; Object.keys(ST).forEach((k) => c[k] = S.vehicles.filter((x) => x.status === k).length);
  const open = S.faults.filter((f) => f.status !== 'resolved'); const unas = S.vehicles.filter((x) => !x.site_id).length;
- v.innerHTML = `<h2 class="ams-h">لوحة التحكم</h2><div class="ams-kpis"><div class="kpi k-navy"><b>${S.vehicles.length}</b><span>إجمالي السيارات</span></div><div class="kpi k-green"><b>${c['READY']}</b><span>جاهزة</span></div><div class="kpi k-orange"><b>${c['PENDING'] + c['WARNING']}</b><span>قيد الاستكمال / تحذير</span></div><div class="kpi k-red"><b>${c['NOT READY'] + c['UNDER MAINTENANCE']}</b><span>غير جاهزة / صيانة</span></div></div>
+ v.innerHTML = `<h2 class="ams-h">لوحة التحكم</h2>${notifCard()}<div class="ams-kpis"><div class="kpi k-navy"><b>${S.vehicles.length}</b><span>إجمالي السيارات</span></div><div class="kpi k-green"><b>${c['READY']}</b><span>جاهزة</span></div><div class="kpi k-orange"><b>${c['PENDING'] + c['WARNING']}</b><span>قيد الاستكمال / تحذير</span></div><div class="kpi k-red"><b>${c['NOT READY'] + c['UNDER MAINTENANCE']}</b><span>غير جاهزة / صيانة</span></div></div>
  <div class="ams-grid2"><div class="ams-card"><h3>حالة الأسطول</h3><ul class="ams-legend">${Object.entries(ST).map(([k, [t]]) => `<li>${badge(k)}<b>${c[k]}</b></li>`).join('')}</ul></div>
  <div class="ams-card"><h3>أعطال مفتوحة (${open.length})</h3>${open.slice(0, 6).map((f) => `<p>🛠️ <b>${esc(S.vehicles.find((x) => x.id === f.vehicle_id)?.name)}</b> - ${esc(f.description)} <span class="muted">(${SEV[f.severity]})</span></p>`).join('') || '<p class="muted">لا توجد أعطال مفتوحة</p>'}</div></div>
  <div class="ams-card"><h3>البريمات</h3>${S.sites.map((s) => `<p>📍 ${esc(s.name)}: ${S.vehicles.filter((x) => x.site_id === s.id).length} سيارة</p>`).join('') || '<p class="muted">لم تضف بريمات بعد</p>'}<p class="muted">سيارات بدون بريمة: ${unas}</p></div>`;
+ bindNotif(v);
 }
 function daysSince(d) { return Math.max(0, Math.round((Date.now() - new Date(d).getTime()) / 86400000)); }
 function execDash(v) {
@@ -128,6 +129,7 @@ function execDash(v) {
  const maxRole = Math.max(1, cnt('nurse'), cnt('doctor'), cnt('driver'));
  v.innerHTML = `
  <div class="exec-hero"><div><h2>لوحة ${ROLE[S.me.role]}</h2><p>${today}</p></div><div class="exec-score"><b>${pct}%</b><small>جاهزية الأسطول</small></div></div>
+ ${notifCard()}
  <div class="ams-card" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:space-between">
   <div style="flex:1;min-width:240px"><b style="font-size:15px;color:#0b2c66">💾 نسخة احتياطية كاملة</b><p class="muted" style="margin:6px 0 0">ملف واحد فيه كل بيانات التطبيق: البريمات، السيارات، الموظفون مع الهاتف والرقم القومي، الأعطال، الفحوصات، والحالات مع بيانات المرضى. بينزل على جهازك انت.</p><p class="muted" style="margin:4px 0 0;color:#b45309">⚠️ الملف فيه بيانات مرضى، احفظه في مكان آمن ومتشاركوش.</p><p id="bklast" style="margin:8px 0 0;font-weight:700;color:#0b2c66">آخر نسخة احتياطية: بيتحسب...</p></div>
   <button class="ams-btn" id="bkexp">تنزيل النسخة الاحتياطية</button>
@@ -157,6 +159,7 @@ function execDash(v) {
   </div><p class="exec-mgr">الإدارة: ${['gm', 'ceo', 'nursing', 'doctors', 'movement', 'maint'].map((r) => `${ROLE[r]} ${cnt(r)}`).join(' · ')}</p><p class="muted">فريق بدون بريمة: ${staff.filter((p) => ['nurse', 'doctor', 'driver'].includes(p.role) && !p.site_id).length}</p></div>
   <div class="ams-card"><h3>تنبيهات تحتاج قرار</h3><ul class="exec-list">${alerts.map(([ic, tx]) => `<li><span class="ai">${ic}</span><span class="at">${tx}</span></li>`).join('') || '<li class="muted">كل حاجة مظبوطة</li>'}</ul></div>
  </div>`;
+ bindNotif(v);
  const bl = $('#bklast');
  if (bl) bkLast(bl);
  const bk = $('#bkexp');
@@ -696,7 +699,36 @@ function caseDetailHTML(c) {
  if (c.vehicle_id) f.push(caseField('السيارة', vName(c.vehicle_id)));
  return f.join('');
 }
+const unreadCases = () => (S.cases || []).filter((c) => !(S.reads || new Set()).has(c.id));
+async function markCaseRead(id) {
+ if (!id) return;
+ S.reads = S.reads || new Set();
+ if (S.reads.has(id)) return;
+ S.reads.add(id);
+ const { error } = await sb.from('case_reads').insert({ profile_id: S.me.id, case_id: id });
+ if (error && !/duplicate|unique/i.test(error.message || '')) toast('تعذر تحديث الإشعار: ' + error.message);
+}
+async function markAllCasesRead() {
+ const list = unreadCases();
+ if (!list.length) return;
+ S.reads = S.reads || new Set();
+ list.forEach((c) => S.reads.add(c.id));
+ const { error } = await sb.from('case_reads').insert(list.map((c) => ({ profile_id: S.me.id, case_id: c.id })));
+ if (error && !/duplicate|unique/i.test(error.message || '')) toast('تعذر تحديث الإشعارات: ' + error.message);
+}
+function notifCard() {
+ const list = unreadCases();
+ if (!list.length) return '';
+ const rows = list.slice(0, 8).map((c) => `<div class="notif-row"><div class="notif-main"><b>حالة جديدة #${esc(c.case_no)}</b><span class="muted">📍 ${esc(siteName(c.site_id))}${c.vehicle_id ? ' · 🚑 ' + esc(vName(c.vehicle_id)) : ''}</span><small class="muted">${fmt(c.created_at)}${c.created_by ? ' · سجّلها ' + esc(staffName(c.created_by) || 'موظف') : ''}</small></div><button class="ams-btn sm" data-nc="${c.id}">عرض</button></div>`).join('');
+ return `<div class="ams-card notif-card"><div class="ams-row"><h3>🔔 إشعارات <span class="notif-badge">${list.length}</span></h3><button class="ams-btn sm ghost" id="nreadall">تحديد الكل كمقروء</button></div><p class="muted">فيه ${list.length} حالة جديدة محتاجة مراجعتك. الإشعار مافيهوش بيانات مريض، افتح الحالة عشان تشوف التفاصيل.</p>${rows}${list.length > 8 ? `<p class="muted">وفيه ${list.length - 8} كمان في تبويب الحالات</p>` : ''}</div>`;
+}
+function bindNotif(v) {
+ v.querySelectorAll('[data-nc]').forEach((b) => b.onclick = async () => { const c = (S.cases || []).find((x) => x.id === b.dataset.nc); if (!c) return; await markCaseRead(c.id); openCase(c); render(); });
+ const all = v.querySelector('#nreadall');
+ if (all) all.onclick = async () => { await markAllCasesRead(); toast('تم تحديد الإشعارات كمقروءة'); render(); };
+}
 function openCase(c) {
+ markCaseRead(c.id);
  const canClose = c.status === 'open' && (['gm', 'ceo'].includes(S.me.role) || c.created_by === S.me.id);
  const m = modal(`<h3>حالة #${c.case_no}</h3><span class="ams-badge ${c.status === 'closed' ? 'ams-ready' : 'ams-warn'}">${c.status === 'closed' ? 'مغلقة' : 'مفتوحة'}</span>${caseDetailHTML(c)}${canClose ? `<label>التقرير النهائي<textarea id="fr" rows="4" style="${TA}"></textarea></label><div class="ams-row" style="margin-top:10px"><button class="ams-btn" id="closec">إغلاق الحالة</button></div>` : ''}<div id="phg"></div><div class="ams-row" style="margin-top:10px"><button class="ams-btn ghost" data-close="1">إغلاق النافذة</button></div>`);
  photoGalleryInto(m.querySelector('#phg'), 'case', c.id);
