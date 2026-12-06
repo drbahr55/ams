@@ -193,6 +193,8 @@ async function vehicleV(v) {
  const x = S.vehicles.find((a) => a.id === S.vid); const r = S.me.role; const canEdit = EDIT_V.includes(r); const crewEdit = ['gm', 'ceo'].includes(r); const mine = (S.me.site_id && S.me.site_id === x.site_id);
  const canFault = FAULT_ROLES.includes(r) && (['gm', 'maint', 'movement', 'doctors', 'nursing'].includes(r) || mine);
  const fl = S.faults.filter((f) => f.vehicle_id === x.id), il = S.insp.filter((i) => i.vehicle_id === x.id);
+ const insIds = il.map((i) => i.id), phN = {};
+ if (insIds.length) { const { data: phd } = await sb.from('record_photos').select('entity_id').eq('entity_type', 'inspection').in('entity_id', insIds); (phd || []).forEach((p) => { phN[p.entity_id] = (phN[p.entity_id] || 0) + 1; }); }
  const sm = S.invSum[x.id] || { total: 0, ok: 0, missing: '' };
  v.innerHTML = `<div class="ams-backbar"><button class="ams-back" id="bk">→ رجوع</button></div><div class="ams-card"><div class="ams-vhead"><h2>${esc(x.name)}</h2>${badge(x.status)}</div>
  ${canEdit ? `<div class="ams-form2" style="margin-top:12px"><label>رقم اللوحة<input id="pl" value="${esc(x.plate || '')}" placeholder="الرقم المكتوب على السيارة"></label><label>البريمة<select id="st"><option value="">بدون بريمة</option>${S.sites.map((s) => `<option value="${s.id}" ${x.site_id === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label><label>الموديل<input id="md" value="${esc(x.model || '')}"></label>${['gm', 'ceo', 'maint'].includes(r) ? `<label>الحالة<select id="sx">${Object.entries(ST).map(([k, [t]]) => `<option value="${k}" ${x.status === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}<button class="ams-btn" id="sv">حفظ</button></div>`
@@ -203,9 +205,13 @@ async function vehicleV(v) {
  ${canFault ? '<button class="ams-btn red" id="fa" style="margin-top:12px">⚠️ تسجيل عطل</button>' : ''}${['gm', 'ceo'].includes(S.me.role) ? '<button class="ams-btn ghost" data-arch="vehicle" data-id="' + x.id + '" style="margin-top:12px">🗄️ إيقاف السيارة</button>' : ''}</div>
  <div class="ams-card"><div class="ams-row"><h3>العهدة (${sm.ok} من ${sm.total})</h3><button class="ams-btn sm ghost" id="invgo">فتح العهدة</button></div><p class="muted">الأصناف الناقصة: ${esc(sm.missing ? String(sm.missing).split('، ').slice(0, 6).join('، ') : 'لا شيء')}</p>${Number(sm.expired) ? `<p class="ams-exp">⚠️ ${sm.expired} صنف منتهي الصلاحية</p>` : ''}${Number(sm.soon_exp) ? `<p class="ams-soon">⏳ ${sm.soon_exp} صنف قرب انتهاء الصلاحية</p>` : ''}</div>
  <div class="ams-card"><h3>الأعطال (${fl.length})</h3>${fl.map((f) => `<p>${f.status === 'resolved' ? '✅' : '🛠️'} ${esc(f.description)} <span class="muted">- ${SEV[f.severity]} - ${FST[f.status]} - ${fmt(f.created_at)}</span></p>`).join('') || '<p class="muted">لا أعطال</p>'}</div>
- <div class="ams-card"><h3>سجل الفحوصات (${il.length})</h3><ul class="ams-hist">${il.map((i) => `<li><div class="ams-row"><b>فحص ${KIND_AR[i.kind]}</b>${badge(i.result)}</div><p class="muted">${fmt(i.created_at)}${i.inspector ? ' · ' + esc(staffName(i.inspector) || '') : ''} ${i.notes ? '- ' + esc(i.notes) : ''}</p></li>`).join('') || '<li class="muted">لا فحوصات بعد</li>'}</ul></div>`;
+ <div class="ams-card"><h3>سجل الفحوصات (${il.length})</h3><ul class="ams-hist">${il.map((i) => `<li><div class="ams-row"><b>فحص ${KIND_AR[i.kind]}</b>${badge(i.result)}</div><p class="muted">${fmt(i.created_at)}${i.inspector ? ' · ' + esc(staffName(i.inspector) || '') : ''} ${i.notes ? '- ' + esc(i.notes) : ''}</p>${phN[i.id] ? `<button class="ams-btn sm ghost" data-pi="${i.id}">🖼️ الصور (${phN[i.id]})</button>` : ''}</li>`).join('') || '<li class="muted">لا فحوصات بعد</li>'}</ul></div>`;
  $('#bk').onclick = () => { S.vid = null; render(); };
  $('#invgo').onclick = () => { S.page = 'inv'; S.ivid = x.id; render(); };
+ v.querySelectorAll('[data-pi]').forEach((b) => b.onclick = async () => {
+  const m = modal(`<h3>صور الفحص</h3><div id="phg"><p class="muted">جاري التحميل...</p></div><div class="ams-row" style="margin-top:10px"><button class="ams-btn ghost" data-close="1">إغلاق النافذة</button></div>`);
+  photoGalleryInto(m.querySelector('#phg'), 'inspection', b.dataset.pi);
+ });
  if (crewEdit) {
   [['nurse', 'cn'], ['doctor', 'cd'], ['driver', 'cv']].forEach(([k, id]) => {
    const el = $('#' + id); if (!el) return;
@@ -232,6 +238,72 @@ async function vehicleV(v) {
 
 const CAT_AR = ['جهاز', 'مستهلك', 'دواء', 'محلول'];
 const today = () => new Date().toISOString().slice(0, 10);
+
+// ===== صور الحالات والفحوصات =====
+const PHOTO_BUCKET = 'record-photos';
+const PHOTO_MAX = 5;
+const PHOTO_DIM = 1600;
+const PHOTO_TARGET = 450 * 1024;
+async function compressPhoto(file) {
+ try {
+  const bmp = await createImageBitmap(file);
+  const sc = Math.min(1, PHOTO_DIM / Math.max(bmp.width, bmp.height));
+  const w = Math.max(1, Math.round(bmp.width * sc)), h = Math.max(1, Math.round(bmp.height * sc));
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  cv.getContext('2d').drawImage(bmp, 0, 0, w, h);
+  let q = 0.8, blob = await new Promise((res) => cv.toBlob(res, 'image/jpeg', q));
+  while (blob && blob.size > PHOTO_TARGET && q > 0.45) { q = Math.round((q - 0.15) * 100) / 100; blob = await new Promise((res) => cv.toBlob(res, 'image/jpeg', q)); }
+  if (!blob) return { blob: file, width: 0, height: 0 };
+  return { blob, width: w, height: h };
+ } catch (e) { return { blob: file, width: 0, height: 0 }; }
+}
+function photoPicker() {
+ return `<div class="ams-card"><h3>صور</h3><p class="muted">تقدر تصور من الكاميرا أو تختار من المعرض، لحد ${PHOTO_MAX} صور. الصور بتتصغر تلقائي قبل الرفع، ومحدش بيشوفها غير اللي ليه حق يشوف الحالة نفسها.</p><label class="ams-btn ghost" style="display:inline-block;cursor:pointer;margin-top:6px">📷 اختيار صور<input type="file" id="phin" accept="image/*" multiple style="display:none"></label><div class="ph-grid" id="phprev"></div></div>`;
+}
+function photoBind(root, store) {
+ const inp = root.querySelector('#phin'), box = root.querySelector('#phprev');
+ if (!inp || !box) return;
+ const draw = () => {
+  box.innerHTML = store.map((p, i) => `<div class="ph-item"><img src="${p.url}" alt=""><button type="button" data-phx="${i}" class="ph-x" aria-label="حذف الصورة">×</button><span>${Math.round((p.blob.size || 0) / 1024)} ك.ب</span></div>`).join('');
+  box.querySelectorAll('[data-phx]').forEach((b) => b.onclick = () => { const k = Number(b.dataset.phx); URL.revokeObjectURL(store[k].url); store.splice(k, 1); draw(); });
+ };
+ inp.onchange = async (e) => {
+  const files = [...(e.target.files || [])];
+  if (!files.length) return;
+  for (const f of files) {
+   if (store.length >= PHOTO_MAX) { toast(`أقصى عدد ${PHOTO_MAX} صور`); break; }
+   if (!/^image\//.test(f.type || '')) continue;
+   const c = await compressPhoto(f);
+   store.push({ blob: c.blob, width: c.width, height: c.height, url: URL.createObjectURL(c.blob) });
+  }
+  e.target.value = ''; draw();
+ };
+ draw();
+}
+async function uploadPhotos(kind, id, store) {
+ if (!store.length) return 0;
+ let n = 0;
+ for (let i = 0; i < store.length; i++) {
+  const p = store[i];
+  const path = `${kind}/${id}/${Date.now()}-${i}-${Math.random().toString(36).slice(2, 7)}.jpg`;
+  const { error } = await sb.storage.from(PHOTO_BUCKET).upload(path, p.blob, { contentType: 'image/jpeg' });
+  if (error) { toast(`تعذر رفع صورة ${i + 1}: ${error.message}`); continue; }
+  const { error: e2 } = await sb.from('record_photos').insert({ entity_type: kind, entity_id: id, storage_path: path, mime: 'image/jpeg', bytes: p.blob.size, width: p.width || null, height: p.height || null, uploaded_by: S.me.id });
+  if (e2) { toast('تعذر حفظ بيانات صورة: ' + e2.message); continue; }
+  n++;
+ }
+ store.forEach((p) => URL.revokeObjectURL(p.url));
+ return n;
+}
+async function photoGalleryHTML(kind, id) {
+ const { data, error } = await sb.from('record_photos').select('*').eq('entity_type', kind).eq('entity_id', id).order('created_at');
+ if (error || !data || !data.length) return '';
+ const { data: sg } = await sb.storage.from(PHOTO_BUCKET).createSignedUrls(data.map((p) => p.storage_path), 600);
+ const m = {}; (sg || []).forEach((s) => { if (s.signedUrl) m[s.path] = s.signedUrl; });
+ return `<div class="ams-card"><h3>الصور (${data.length})</h3><div class="ph-grid">${data.map((p) => { const u = m[p.storage_path]; return `<a class="ph-item" href="${u || '#'}" target="_blank" rel="noopener">${u ? `<img src="${u}" alt="" loading="lazy">` : '<span class="muted">تعذر فتح الصورة</span>'}<span>${esc(staffName(p.uploaded_by) || 'غير معروف')} · ${fmt(p.created_at)}</span></a>`; }).join('')}</div><p class="muted">الصور محفوظة بشكل خاص، والرابط بيفضل شغال ١٠ دقايق بس.</p></div>`;
+}
+async function photoGalleryInto(el, kind, id) { if (!el) return; const h = await photoGalleryHTML(kind, id); if (h) el.innerHTML = h; }
+
 const fmtD = (d) => (d ? new Date(d + 'T00:00:00').toLocaleDateString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric' }) : '');
 const dayDiff = (d) => Math.round((new Date(d + 'T00:00:00') - new Date(today() + 'T00:00:00')) / 86400000);
 const expInfo = (d) => { if (!d) return null; const n = dayDiff(d); if (n < 0) return { cls: 'ams-exp', txt: 'منتهي من ' + Math.abs(n) + ' يوم' }; if (n <= 30) return { cls: 'ams-soon', txt: n === 0 ? 'ينتهي اليوم' : 'قرب الانتهاء (' + n + ' يوم)' }; return null; };
@@ -465,7 +537,9 @@ async function inspectV(v) {
       ${S.jopen ? `<div class="ams-jlist">${S.vi.map(jRow).join('')}</div>` : ''}</div>
     <div class="ams-card ams-result" id="rs"></div>
     <label class="ams-mv" style="max-width:none">ملاحظات<textarea id="nt" rows="2"></textarea></label>
+    ${photoPicker()}
     <button class="ams-btn big" id="sub">حفظ الفحص</button>`;
+  const ph = []; photoBind(ck, ph);
   const counts = () => {
     const sh = shorts();
     ck.querySelector('#jcnt').textContent = `(${S.vi.length - sh} من ${S.vi.length})`;
@@ -502,9 +576,10 @@ async function inspectV(v) {
     INSP7.forEach((i) => { itemsAns[i.id] = i.jard ? (sh ? 'لا' : 'نعم') : (ans[i.id] || 'نعم'); });
     const snap = S.vi.map((q) => ({ name: itemName(q), state: q.state, qty: q.qty, expiry: q.expiry }));
     const notes = (ck.querySelector('#nt').value || '').trim();
-    const { error } = await sb.from('inspections').insert({ vehicle_id: x.id, kind: 'handover', items: itemsAns, result: c.status, notes: notes + (sh ? (notes ? ' | ' : '') + 'نواقص: ' + sh + ' صنف' : ''), jard: snap });
+    const { data: ins, error } = await sb.from('inspections').insert({ vehicle_id: x.id, kind: 'handover', items: itemsAns, result: c.status, notes: notes + (sh ? (notes ? ' | ' : '') + 'نواقص: ' + sh + ' صنف' : ''), jard: snap }).select().single();
     if (error) { btn.disabled = false; return toast('تعذر الحفظ: ' + error.message); }
-    S.ans = {}; S.ivSel = ''; S.jopen = 0; toast('تم حفظ الفحص'); await loadAll(); S.page = 'vehicles'; render();
+    if (ph.length) { btn.textContent = 'جاري رفع الصور...'; const n = await uploadPhotos('inspection', ins.id, ph); toast(n ? `تم حفظ الفحص ورفع ${n} صورة` : 'تم حفظ الفحص، لكن الصور لم ترفع'); } else toast('تم حفظ الفحص');
+    S.ans = {}; S.ivSel = ''; S.jopen = 0; await loadAll(); S.page = 'vehicles'; render();
   };
 }
 
@@ -623,7 +698,8 @@ function caseDetailHTML(c) {
 }
 function openCase(c) {
  const canClose = c.status === 'open' && (['gm', 'ceo'].includes(S.me.role) || c.created_by === S.me.id);
- const m = modal(`<h3>حالة #${c.case_no}</h3><span class="ams-badge ${c.status === 'closed' ? 'ams-ready' : 'ams-warn'}">${c.status === 'closed' ? 'مغلقة' : 'مفتوحة'}</span>${caseDetailHTML(c)}${canClose ? `<label>التقرير النهائي<textarea id="fr" rows="4" style="${TA}"></textarea></label><div class="ams-row" style="margin-top:10px"><button class="ams-btn" id="closec">إغلاق الحالة</button></div>` : ''}<div class="ams-row" style="margin-top:10px"><button class="ams-btn ghost" data-close="1">إغلاق النافذة</button></div>`);
+ const m = modal(`<h3>حالة #${c.case_no}</h3><span class="ams-badge ${c.status === 'closed' ? 'ams-ready' : 'ams-warn'}">${c.status === 'closed' ? 'مغلقة' : 'مفتوحة'}</span>${caseDetailHTML(c)}${canClose ? `<label>التقرير النهائي<textarea id="fr" rows="4" style="${TA}"></textarea></label><div class="ams-row" style="margin-top:10px"><button class="ams-btn" id="closec">إغلاق الحالة</button></div>` : ''}<div id="phg"></div><div class="ams-row" style="margin-top:10px"><button class="ams-btn ghost" data-close="1">إغلاق النافذة</button></div>`);
+ photoGalleryInto(m.querySelector('#phg'), 'case', c.id);
  if (canClose) m.querySelector('#closec').onclick = async () => {
   const fr = m.querySelector('#fr').value.trim();
   if (!fr) return toast('اكتب التقرير النهائي');
@@ -651,17 +727,20 @@ function newCase() {
  <label>التشخيص أثناء النقل<textarea id="cdx" rows="2" style="${TA}"></textarea></label>
  <label>الأدوية المصروفة<textarea id="cm" rows="2" style="${TA}"></textarea></label>
  <p class="muted">الرقم القومي ورقم الجوال بيظهروا بس للي أنشأ الحالة ومديري البريمة والمدير العام، ومش بيظهروا في التقارير.</p>
+ ${photoPicker()}
  <div class="ams-row" style="margin-top:10px"><button class="ams-btn" id="csave">حفظ الحالة</button><button class="ams-btn ghost" data-close="1">إلغاء</button></div>`);
  if (canPick && m.querySelector('#csite')) m.querySelector('#csite').onchange = (e) => { const cv = m.querySelector('#cv'); cv.innerHTML = '<option value="">بدون</option>' + vopts(e.target.value); };
+ const ph = []; photoBind(m, ph);
  m.querySelector('#csave').onclick = async () => {
   const name = m.querySelector('#cn').value.trim();
   if (!name) return toast('اكتب اسم الحالة');
   const age = m.querySelector('#ca').value, b = m.querySelector('#csave'); b.disabled = true;
   const site = canPick ? (m.querySelector('#csite') ? m.querySelector('#csite').value : mySite) : mySite;
   const row = { case_name: name, national_id: m.querySelector('#cid').value.trim() || null, phone: m.querySelector('#cph').value.trim() || null, age: age ? Number(age) : null, sex: m.querySelector('#cs').value || null, vehicle_id: m.querySelector('#cv').value || null, description: m.querySelector('#cd').value.trim() || null, diagnosis: m.querySelector('#cdx').value.trim() || null, meds: m.querySelector('#cm').value.trim() || null, site_id: site || null, created_by: S.me.id };
-  const { error } = await sb.from('cases').insert(row);
+  const { data: ins, error } = await sb.from('cases').insert(row).select().single();
   if (error) { b.disabled = false; return toast('تعذر الحفظ: ' + error.message); }
-  m.remove(); toast('تم تسجيل الحالة'); await loadAll(); render();
+  if (ph.length) { b.textContent = 'جاري رفع الصور...'; const n = await uploadPhotos('case', ins.id, ph); toast(n ? `تم تسجيل الحالة ورفع ${n} صورة` : 'تم تسجيل الحالة، لكن الصور لم ترفع'); } else toast('تم تسجيل الحالة');
+  m.remove(); await loadAll(); render();
  };
 }
 
