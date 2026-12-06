@@ -365,5 +365,5 @@ body:has(.ams-login) .ams-foot b{color:#f5c451}
 
 /* ---- modal fits a 390px phone ---- */
 .modal{grid-template-columns:minmax(0,1fr);justify-items:center}
-.modal .box{width:100%;min-width:0;max-width:min(420px,100%);overflow-x:auto}
+.modal .box{box-sizing:border-box;width:100%;min-width:0;max-width:min(420px,100%);overflow-x:auto}
 .modal .box table{max-width:100%}
