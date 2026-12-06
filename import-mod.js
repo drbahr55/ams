@@ -73,8 +73,16 @@ function normPhone(v) {
   return s;
 }
 
+const nameKey = (s) => norm(s).replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
+
+function peopleIndex(staff, priv) {
+  return (staff || []).map((p) => ({ name: nameKey(p.full_name), role: p.role, phone: norm((priv || {})[p.id] && (priv || {})[p.id].phone || '') }));
+}
+
 function validate(rows, headers, map, ctx) {
   const used = new Set((ctx.staff || []).map((p) => norm(p.username)));
+  const people = peopleIndex(ctx.staff, ctx.priv);
+  const seenPeople = new Set();
   const seen = new Set();
   const items = rows.map((r, i) => {
     const get = (k) => (map[k] >= 0 ? String(r[map[k]] ?? '').trim() : '');
@@ -90,6 +98,14 @@ function validate(rows, headers, map, ctx) {
     if (it.national && it.national.length !== 14) it.errors.push('الرقم القومي لازم 14 رقم');
     if (it.username) seen.add(norm(it.username));
     it.ok = it.errors.length === 0;
+    it.skip = false;
+    if (it.ok) {
+      const key = nameKey(it.name);
+      const hit = people.find((p) => p.name === key && (it.phone ? p.phone === it.phone : p.role === it.role));
+      const dupInFile = seenPeople.has(key + '|' + (it.phone || it.role));
+      if (hit || dupInFile) { it.skip = true; it.ok = false; it.skipReason = 'موجود بالفعل - هيتخطى'; }
+      else seenPeople.add(key + '|' + (it.phone || it.role));
+    }
     return it;
   });
   return items;
@@ -111,44 +127,47 @@ async function callFn(body) {
   return j;
 }
 
-export async function openImport({ file, sites, staff, modal, toast, onDone }) {
+export async function openImport({ file, sites, staff, priv, modal, toast, onDone }) {
+  if (!priv) { const { data: pv } = await sb.from('staff_private').select('*'); priv = {}; (pv || []).forEach((r) => { priv[r.profile_id] = r; }); }
   const rows = await readTable(file);
   if (!rows.length) throw new Error('الملف فاضي');
   const headerRow = rows[0].some((c) => FIELDS.some(([k, , hints]) => hints.some((h) => norm(c).includes(norm(h)))));
   const headers = headerRow ? rows[0].map((c) => String(c ?? '')) : rows[0].map((_, i) => 'عمود ' + (i + 1));
   const dataRows = headerRow ? rows.slice(1) : rows;
   let map = autoMap(headers);
-  let items = validate(dataRows, headers, map, { staff });
+  let items = validate(dataRows, headers, map, { staff, priv });
 
   const m = modal('<div id="impwrap"></div>');
   const wrap = m.querySelector('#impwrap');
   const sel = (k) => `<select data-map="${k}" style="font:inherit;padding:8px;border:1px solid #c8d5ea;border-radius:10px;min-height:40px;width:100%;max-width:100%;min-width:0"><option value="-1">— بدون —</option>${headers.map((h, i) => `<option value="${i}" ${map[k] === i ? 'selected' : ''}>${esc(h || 'عمود ' + (i + 1))}</option>`).join('')}</select>`;
 
   const render = () => {
-    const ok = items.filter((x) => x.ok).length, bad = items.length - ok;
+    const add = items.filter((x) => x.ok).length, skip = items.filter((x) => x.skip).length, bad = items.filter((x) => !x.ok && !x.skip).length;
     wrap.innerHTML = `<h3>استيراد الموظفين - ${esc(file.name)}</h3>
       <p class="muted">الملف فيه ${dataRows.length} صف. اختار أي عمود في ملفك يقابل كل خانة، وبعدها راجع القائمة.</p>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:12px;min-width:0">${FIELDS.map(([k, t]) => `<label style="display:grid;gap:4px;font-size:12.5px;color:#43587a;min-width:0;overflow:hidden">${t}${sel(k)}</label>`).join('')}</div>
       <div class="ams-row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px">
-        <span class="ams-badge ams-ready">جاهز: ${ok}</span>
-        <span class="ams-badge ${bad ? 'ams-notready' : 'ams-ready'}">فيه مشكلة: ${bad}</span>
+        <span class="ams-badge ams-ready">هيتضاف ${add}</span>
+        <span class="ams-badge ams-pending">هيتخطى ${skip}</span>
+        <span class="ams-badge ${bad ? 'ams-notready' : 'ams-ready'}">فيه مشكلة ${bad}</span>
       </div>
       <div style="max-height:280px;max-width:100%;min-width:0;overflow:auto;border:1px solid #e3ebf7;border-radius:12px">
         <table style="width:100%;border-collapse:collapse;font-size:12.5px">
           <thead><tr style="background:#f4f8ff;position:sticky;top:0"><th style="padding:8px;text-align:right">#</th><th style="padding:8px;text-align:right">الاسم</th><th style="padding:8px;text-align:right">الوظيفة</th><th style="padding:8px;text-align:right">الرقم الوظيفي</th><th style="padding:8px;text-align:right">الهاتف</th><th style="padding:8px;text-align:right">القومي</th><th style="padding:8px;text-align:right">البريمة</th><th style="padding:8px;text-align:right">الحالة</th></tr></thead>
-          <tbody>${items.slice(0, 100).map((x) => `<tr style="border-top:1px solid #eef3fa"><td style="padding:7px">${x.row}</td><td style="padding:7px"><b>${esc(x.name)}</b></td><td style="padding:7px">${x.role ? ROLE_AR[x.role] : '<span style="color:#b91c1c">' + esc(x.roleRaw || '—') + '</span>'}</td><td style="padding:7px">${esc(x.username) || '<span class="muted">يتولد تلقائي</span>'}</td><td style="padding:7px">${esc(x.phone)}</td><td style="padding:7px">${esc(x.national)}</td><td style="padding:7px">${esc(x.rig) || '<span class="muted">بدون</span>'}</td><td style="padding:7px">${x.ok ? '✅ جاهز' : '<span style="color:#b91c1c">⚠ ' + esc(x.errors.join(' · ')) + '</span>'}</td></tr>`).join('')}</tbody>
+          <tbody>${items.slice(0, 100).map((x) => `<tr style="border-top:1px solid #eef3fa"><td style="padding:7px">${x.row}</td><td style="padding:7px"><b>${esc(x.name)}</b></td><td style="padding:7px">${x.role ? ROLE_AR[x.role] : '<span style="color:#b91c1c">' + esc(x.roleRaw || '—') + '</span>'}</td><td style="padding:7px">${esc(x.username) || '<span class="muted">يتولد تلقائي</span>'}</td><td style="padding:7px">${esc(x.phone)}</td><td style="padding:7px">${esc(x.national)}</td><td style="padding:7px">${esc(x.rig) || '<span class="muted">بدون</span>'}</td><td style="padding:7px">${x.skip ? '⏭ <span style="color:#8a6d1f">' + esc(x.skipReason) + '</span>' : x.ok ? '✅ جاهز' : '<span style="color:#b91c1c">⚠ ' + esc(x.errors.join(' · ')) + '</span>'}</td></tr>`).join('')}</tbody>
         </table>
       </div>
       ${items.length > 100 ? `<p class="muted">بيعرض أول 100 صف بس من ${items.length}.</p>` : ''}
-      <div class="ams-row" style="margin-top:12px;gap:8px;flex-wrap:wrap"><button class="ams-btn" id="impcreate" ${ok ? '' : 'disabled'}>إنشاء ${ok} حساب</button><button class="ams-btn ghost" data-close="1">إلغاء</button></div>
-      <p class="muted">الصفوف اللي فيها مشكلة مش هتتنشئ. صلّحها في الملف وارفع تاني.</p>`;
-    wrap.querySelectorAll('[data-map]').forEach((s) => s.onchange = () => { map = { ...map, [s.dataset.map]: Number(s.value) }; items = validate(dataRows, headers, map, { staff }); render(); });
+      <div class="ams-row" style="margin-top:12px;gap:8px;flex-wrap:wrap"><button class="ams-btn" id="impcreate" ${add ? '' : 'disabled'}>إنشاء ${add} حساب${skip ? ` (تخطي ${skip})` : ''}</button><button class="ams-btn ghost" data-close="1">إلغاء</button></div>
+      <p class="muted">الصفوف اللي فيها مشكلة مش هتتنشئ. والصفوف اللي موجودة بالفعل هتتخطى من غير ما يتعملها حساب تاني.</p>`;
+    wrap.querySelectorAll('[data-map]').forEach((s) => s.onchange = () => { map = { ...map, [s.dataset.map]: Number(s.value) }; items = validate(dataRows, headers, map, { staff, priv }); render(); });
     const btn = wrap.querySelector('#impcreate');
     if (btn) btn.onclick = () => create();
   };
 
   const create = async () => {
     const valid = items.filter((x) => x.ok);
+    const skipped = items.filter((x) => x.skip);
     const btn = wrap.querySelector('#impcreate');
     btn.disabled = true;
     const rigMap = {};
@@ -182,7 +201,7 @@ export async function openImport({ file, sites, staff, modal, toast, onDone }) {
     if (failed.length) saveCsv(failCsv, `ams-accounts-errors-${stamp}.csv`);
 
     const res = modal(`<h3>نتيجة الاستيراد</h3>
-      <p>تم إنشاء <b>${made.length}</b> حساب${failed.length ? ` وفشل <b>${failed.length}</b>` : ''}.</p>
+      <p>تم إنشاء <b>${made.length}</b> حساب${skipped.length ? ` وتم تخطي <b>${skipped.length}</b> موجود بالفعل` : ''}${failed.length ? ` وفشل <b>${failed.length}</b>` : ''}.</p>
       <p class="muted">الملف اللي فيه الأرقام الوظيفية وكلمات المرور (${esc(credName)}) اتنزل على جهازك. لو ضاع، تقدر تنزّله تاني من هنا في نفس الجلسة.</p>
       <div class="ams-row" style="gap:8px;flex-wrap:wrap"><button class="ams-btn" id="dlcreds" ${made.length ? '' : 'disabled'}>تنزيل ملف الحسابات</button>${failed.length ? '<button class="ams-btn ghost" id="dlfail">تنزيل الصفوف اللي فشلت</button>' : ''}<button class="ams-btn ghost" data-close="1">تم</button></div>
       <p class="muted" style="margin-top:10px">كلمات المرور مش هتظهر على الشاشة، ومش هتتقدر تشوفها تاني بعد ما تقفل التطبيق.</p>`);
