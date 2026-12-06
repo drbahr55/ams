@@ -38,16 +38,34 @@ async function loadAll() {
  if (['gm', 'ceo'].includes(S.me.role) || (MANAGES[S.me.role] || []).length) { const pv = await sb.from('staff_private').select('*'); S.priv = {}; (pv.data || []).forEach((r) => { S.priv[r.profile_id] = r; }); } else { S.priv = {}; }
 }
 async function boot() {
+ if (!S.authHook) { S.authHook = 1; sb.auth.onAuthStateChange((evt) => { if (evt === 'SIGNED_OUT' && S.me) { S.me = null; S.page = 'dash'; S.vid = null; loginView('انتهت الجلسة. سجّل الدخول تاني عشان تكمل.'); } }); }
  const { data } = await sb.auth.getSession();
  if (!data.session) return loginView();
  const { data: p } = await sb.from('profiles').select('*').eq('id', data.session.user.id).single();
  if (!p) { await sb.auth.signOut(); return loginView('الحساب غير مرتبط بدور. تواصل مع المدير العام.'); }
  S.me = p; S.siteSel = p.site_id || ''; await loadAll(); render();
 }
-function loginView(err = '') {
+function loginView(err = '', keep = '') {
  $('#app').innerHTML = `<div class="ams-login"><div class="ams-lbox"><div class="ams-logo"><img src="logo.png" alt="Advance Medico"></div><h1>AMS</h1><p class="muted">نظام إدارة الإسعاف - Advance Medico</p>
- <form class="ams-form1" id="lf"><label>اسم المستخدم<input id="u" autocomplete="username" autocapitalize="none" required></label><label>كلمة المرور<input id="p" type="password" autocomplete="current-password" required></label>${err ? `<div class="ams-err">${esc(err)}</div>` : ''}<button class="ams-btn" id="lb">دخول</button></form></div></div>`;
- $('#lf').onsubmit = async (e) => { e.preventDefault(); $('#lb').disabled = true; const u = $('#u').value.trim().toLowerCase(); const { error } = await sb.auth.signInWithPassword({ email: u.includes('@') ? u : u + '@ams.local', password: $('#p').value }); if (error) return loginView('اسم المستخدم أو كلمة المرور غير صحيحة'); boot(); };
+ <form class="ams-form1" id="lf" autocomplete="off" novalidate><label>الرقم الوظيفي أو اسم المستخدم<input id="u" value="${esc(keep)}" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="مثال: 1001" required></label>
+ <label>كلمة المرور<span class="pw-wrap"><input id="p" type="password" autocomplete="current-password" required><button type="button" class="pw-eye" id="eye" aria-label="إظهار كلمة المرور" title="إظهار كلمة المرور">👁</button></span></label>
+ ${err ? `<div class="ams-err">${esc(err)}</div>` : ''}<button class="ams-btn" id="lb">دخول</button></form>
+ <p class="muted ams-lnote">لو مش عندك رقم وظيفي أو نسيت كلمة المرور، كلّم مديرك.</p></div></div>`;
+ const eye = $('#eye'), pw = $('#p');
+ eye.onclick = () => { const show = pw.type === 'password'; pw.type = show ? 'text' : 'password'; eye.textContent = show ? '🙈' : '👁'; eye.setAttribute('aria-label', show ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'); };
+ $('#lf').onsubmit = async (e) => {
+  e.preventDefault();
+  const u = $('#u').value.trim().toLowerCase(), pass = pw.value;
+  if (!u || !pass) return loginView('اكتب الرقم الوظيفي وكلمة المرور الأول.', u);
+  const b = $('#lb'); b.disabled = true; b.textContent = 'جارٍ الدخول…';
+  const { error } = await sb.auth.signInWithPassword({ email: u.includes('@') ? u : u + '@ams.local', password: pass });
+  if (error) return loginView('الرقم الوظيفي أو كلمة المرور غير صحيحة. راجع الرقم وحاول تاني، ولو المشكلة مستمرة كلّم مديرك.', u);
+  boot();
+ };
+}
+function askLogout() {
+ const m = modal(`<h3>تسجيل الخروج</h3><p class="muted">هتخرج من حسابك على الجهاز ده، ومحتاج تسجل الدخول تاني في المرة الجاية.</p><div class="ams-row" style="gap:8px;margin-top:6px"><button class="ams-btn red" id="okout">خروج</button><button class="ams-btn ghost" data-close="1">إلغاء</button></div>`);
+ m.querySelector('#okout').onclick = async () => { m.remove(); S.me = null; S.page = 'dash'; S.vid = null; await sb.auth.signOut(); loginView('تم تسجيل الخروج. اتمسح الحساب من الجهاز ده.'); };
 }
 const NAV = () => { const r = S.me.role; const n = [['dash', '📊', 'الرئيسية'], ['vehicles', '🚑', 'السيارات']]; if (['gm', 'ceo'].includes(r)) n.push(['crew', '🧑‍🤝‍🧑', 'الطواقم']); n.push(['sites', '📍', 'البريمات']); if (KIND[r] || r === 'gm') n.push(['inspect', '✅', 'الفحص']); n.push(['faults', '🛠️', 'الأعطال']); if (MANAGES[r]) n.push(['staff', '👥', 'الفريق']); if (['gm', 'ceo'].includes(r)) n.push(['team', '👤', 'الموظفون']); if (['gm', 'ceo', 'doctors', 'nursing', 'nurse', 'doctor'].includes(r)) n.push(['cases', '🩺', 'الحالات']); n.push(['guide', '📖', 'الدليل']); return n; };
 const NAV_PRIORITY = ['dash', 'vehicles', 'inspect', 'cases', 'faults', 'sites', 'crew', 'staff', 'team', 'guide'];
@@ -64,7 +82,7 @@ function render() {
  <nav class="ams-tabs">${prim.map(([k, i, t]) => `<button data-p="${k}" class="${S.page === k ? 'on' : ''}"><span>${i}</span>${t}</button>`).join('')}${rest.length ? `<button data-more="1" class="${rest.some(([k]) => k === S.page) ? 'on' : ''}"><span>⋯</span>المزيد</button>` : ''}</nav></div>`;
  document.querySelectorAll('[data-p]').forEach((b) => b.onclick = () => { S.page = b.dataset.p; S.vid = null; render(); });
  document.querySelectorAll('[data-more]').forEach((b) => b.onclick = () => moreSheet(rest));
- const lo = async () => { await sb.auth.signOut(); S.me = null; loginView(); }; $('#out').onclick = lo; $('#out2').onclick = lo;
+ $('#out').onclick = askLogout; $('#out2').onclick = askLogout;
  const v = $('#view'); ({ dash, vehicles: vehiclesV, crew: crewV, sites: sitesV, faults: faultsV, inspect: inspectV, staff: staffV, team: teamV, cases: casesV, guide: guideV }[S.page])(v);
 }
 function dash(v) {
