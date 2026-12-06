@@ -762,6 +762,11 @@ async function bkLast(el) {
   el.textContent = f ? 'آخر نسخة احتياطية: ' + bkAgo(f.day) + ' (' + f.day + ')' : 'آخر نسخة احتياطية: مفيش نسخة محفوظة لسه';
  } catch (e) { el.textContent = 'آخر نسخة احتياطية: تعذر قراءة السجل'; }
 }
+function bkTime(p) {
+ const ms = Number(String(p).split('-').pop().replace('.json', ''));
+ if (!ms) return '';
+ return new Date(ms).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+}
 async function bkRender() {
  const box = $('#bklist'); if (!box) return;
  try {
@@ -769,7 +774,7 @@ async function bkRender() {
   if (d.error) throw new Error(d.error);
   const f = d.files || [];
   if (!f.length) { box.innerHTML = '<p class="muted">مفيش نسخ محفوظة لسه.</p>'; return; }
-  box.innerHTML = f.map((x, i) => `<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid #eef2f7"><div><b>${esc(x.day)}</b><div class="muted" style="font-size:12px">${x.size ? Math.round(x.size / 1024) + ' كيلوبايت' : ''}</div></div><button class="ams-btn" data-sign="${i}" style="padding:6px 10px">رابط تحميل</button></div>`).join('');
+  box.innerHTML = f.map((x, i) => `<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid #eef2f7"><div><b>${esc(x.day)}</b> <span class="muted" style="font-size:12px">${bkTime(x.path)}</span><div class="muted" style="font-size:12px">${x.size ? Math.round(x.size / 1024) + ' كيلوبايت' : ''}</div></div><button class="ams-btn" data-sign="${i}" style="padding:6px 10px">رابط تحميل</button></div>`).join('');
   box.querySelectorAll('[data-sign]').forEach((b) => b.onclick = async () => {
    const t0 = b.textContent; b.disabled = true; b.textContent = 'بيجهز...';
    try {
