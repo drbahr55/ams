@@ -576,7 +576,7 @@ async function inspectV(v) {
     INSP7.forEach((i) => { itemsAns[i.id] = i.jard ? (sh ? 'لا' : 'نعم') : (ans[i.id] || 'نعم'); });
     const snap = S.vi.map((q) => ({ name: itemName(q), state: q.state, qty: q.qty, expiry: q.expiry }));
     const notes = (ck.querySelector('#nt').value || '').trim();
-    const { data: ins, error } = await sb.from('inspections').insert({ vehicle_id: x.id, kind: 'handover', items: itemsAns, result: c.status, notes: notes + (sh ? (notes ? ' | ' : '') + 'نواقص: ' + sh + ' صنف' : ''), jard: snap }).select().single();
+    const { data: ins, error } = await sb.from('inspections').insert({ vehicle_id: x.id, kind: 'handover', inspector: S.me.id, items: itemsAns, result: c.status, notes: notes + (sh ? (notes ? ' | ' : '') + 'نواقص: ' + sh + ' صنف' : ''), jard: snap }).select().single();
     if (error) { btn.disabled = false; return toast('تعذر الحفظ: ' + error.message); }
     if (ph.length) { btn.textContent = 'جاري رفع الصور...'; const n = await uploadPhotos('inspection', ins.id, ph); toast(n ? `تم حفظ الفحص ورفع ${n} صورة` : 'تم حفظ الفحص، لكن الصور لم ترفع'); } else toast('تم حفظ الفحص');
     S.ans = {}; S.ivSel = ''; S.jopen = 0; await loadAll(); S.page = 'vehicles'; render();
