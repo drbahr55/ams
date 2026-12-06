@@ -416,3 +416,7 @@ button.ams-item .ams-dates{display:block;width:100%;white-space:normal;font-size
 .notif-main b{color:#0b2c66}
 .notif-main span,.notif-main small{font-size:12px;color:#6b7a90}
 @media (max-width:560px){.notif-row{align-items:flex-start}.notif-row .ams-btn{flex:none}}
+
+.push-card h3{margin:0;font-size:15px;color:#0b2c66}
+.push-card p{margin:8px 0 0}
+.push-card .ams-row{gap:10px;flex-wrap:wrap}
