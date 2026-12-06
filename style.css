@@ -362,3 +362,7 @@ body:has(.ams-login) .ams-foot b{color:#f5c451}
 .pw-eye{position:absolute;top:50%;transform:translateY(-50%);inset-inline-end:6px;background:none;border:0;font-size:18px;line-height:1;cursor:pointer;padding:8px;min-height:36px;min-width:36px;border-radius:10px}
 .pw-eye:hover{background:#eef3fa}
 .ams-lnote{font-size:12px;margin:10px 0 0;text-align:center}
+
+/* ---- modal fits a 390px phone ---- */
+.modal .box{min-width:0;max-width:100%;overflow-x:hidden}
+.modal .box table{max-width:100%}
