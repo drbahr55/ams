@@ -719,7 +719,7 @@ async function markAllCasesRead() {
 function notifCard() {
  const list = unreadCases();
  if (!list.length) return '';
- const rows = list.slice(0, 8).map((c) => `<div class="notif-row"><div class="notif-main"><b>حالة جديدة #${esc(c.case_no)}</b><span class="muted">📍 ${esc(siteName(c.site_id))}${c.vehicle_id ? ' · 🚑 ' + esc(vName(c.vehicle_id)) : ''}</span><small class="muted">${fmt(c.created_at)}${c.created_by ? ' · سجّلها ' + esc(staffName(c.created_by) || 'موظف') : ''}</small></div><button class="ams-btn sm" data-nc="${c.id}">عرض</button></div>`).join('');
+ const rows = list.slice(0, 8).map((c) => `<div class="notif-row"><div class="notif-main"><b>حالة جديدة #${esc(c.case_no)}</b><span class="muted">📍 ${esc(siteName(c.site_id || (S.vehicles.find((v) => v.id === c.vehicle_id) || {}).site_id))}${c.vehicle_id ? ' · 🚑 ' + esc(vName(c.vehicle_id)) : ''}</span><small class="muted">${fmt(c.created_at)}${c.created_by ? ' · سجّلها ' + esc(staffName(c.created_by) || 'موظف') : ''}</small></div><button class="ams-btn sm" data-nc="${c.id}">عرض</button></div>`).join('');
  return `<div class="ams-card notif-card"><div class="ams-row"><h3>🔔 إشعارات <span class="notif-badge">${list.length}</span></h3><button class="ams-btn sm ghost" id="nreadall">تحديد الكل كمقروء</button></div><p class="muted">فيه ${list.length} حالة جديدة محتاجة مراجعتك. الإشعار مافيهوش بيانات مريض، افتح الحالة عشان تشوف التفاصيل.</p>${rows}${list.length > 8 ? `<p class="muted">وفيه ${list.length - 8} كمان في تبويب الحالات</p>` : ''}</div>`;
 }
 function bindNotif(v) {
