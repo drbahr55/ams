@@ -37,10 +37,11 @@ async function loadAll() {
  S.sites = (s.data || []).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
  S.vehicles = (v.data || []).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
  S.faults = f.data || []; S.insp = i.data || [];
- { const c = await sb.from('catalog_items').select('*').order('ord'); S.cat = c.data || []; const s2 = await sb.from('v_vehicle_inv').select('*'); S.invSum = {}; (s2.data || []).forEach((q) => { S.invSum[q.vehicle_id] = q; }); }
+ { const sp = (a) => [(a || []).filter((x) => !x.archived_at), (a || []).filter((x) => x.archived_at)]; let q1 = sp(S.vehicles); S.vehicles = q1[0]; S.vehArch = q1[1]; q1 = sp(S.sites); S.sites = q1[0]; S.sitesArch = q1[1]; }
+ { const c = await sb.from('catalog_items').select('*').order('ord'); S.cat = (c.data || []).filter((x) => !x.archived_at); S.catArch = (c.data || []).filter((x) => x.archived_at); const s2 = await sb.from('v_vehicle_inv').select('*'); S.invSum = {}; (s2.data || []).forEach((q) => { S.invSum[q.vehicle_id] = q; }); }
  if (['gm', 'ceo', 'doctors', 'nursing', 'nurse', 'doctor'].includes(S.me.role)) { const c = await sb.from('cases').select('*').order('created_at', { ascending: false }).limit(1000); S.cases = c.data || []; } else { S.cases = []; }
- if (['gm', 'ceo'].includes(S.me.role)) { const p = await sb.from('profiles').select('*').order('username'); S.staff = (p.data || []).sort((a, b) => a.username.localeCompare(b.username, 'en', { numeric: true })); }
- else if ((MANAGES[S.me.role] || []).length) { const p = await sb.from('profiles').select('*').in('role', MANAGES[S.me.role]).order('username'); S.staff = (p.data || []).sort((a, b) => a.username.localeCompare(b.username, 'en', { numeric: true })); }
+ if (['gm', 'ceo'].includes(S.me.role)) { const p = await sb.from('profiles').select('*').order('username'); S.staff = (p.data || []).filter((x) => !x.archived_at).sort((a, b) => a.username.localeCompare(b.username, 'en', { numeric: true })); }
+ else if ((MANAGES[S.me.role] || []).length) { const p = await sb.from('profiles').select('*').in('role', MANAGES[S.me.role]).order('username'); S.staff = (p.data || []).filter((x) => !x.archived_at).sort((a, b) => a.username.localeCompare(b.username, 'en', { numeric: true })); }
  if (['gm', 'ceo'].includes(S.me.role) || (MANAGES[S.me.role] || []).length) { const pv = await sb.from('staff_private').select('*'); S.priv = {}; (pv.data || []).forEach((r) => { S.priv[r.profile_id] = r; }); } else { S.priv = {}; }
 }
 async function boot() {
@@ -73,7 +74,7 @@ function askLogout() {
  const m = modal(`<h3>تسجيل الخروج</h3><p class="muted">هتخرج من حسابك على الجهاز ده، ومحتاج تسجل الدخول تاني في المرة الجاية.</p><div class="ams-row" style="gap:8px;margin-top:6px"><button class="ams-btn red" id="okout">خروج</button><button class="ams-btn ghost" data-close="1">إلغاء</button></div>`);
  m.querySelector('#okout').onclick = async () => { m.remove(); S.me = null; S.page = 'dash'; S.vid = null; await sb.auth.signOut(); loginView('تم تسجيل الخروج. اتمسح الحساب من الجهاز ده.'); };
 }
-const NAV = () => { const r = S.me.role; const n = [['dash', '📊', 'الرئيسية'], ['vehicles', '🚑', 'السيارات']]; if (['gm', 'ceo'].includes(r)) n.push(['crew', '🧑‍🤝‍🧑', 'الطواقم']); n.push(['sites', '📍', 'البريمات']); if (KIND[r] || r === 'gm') n.push(['inspect', '✅', 'الفحص']); n.push(['faults', '🛠️', 'الأعطال']); n.push(['inv', '📦', 'العهدة']); if (r === 'gm') n.push(['cat', '📋', 'كتالوج الأصناف']); if (['gm', 'ceo'].includes(r)) n.push(['bk', '💾', 'النسخ الاحتياطية']); if (MANAGES[r]) n.push(['staff', '👥', 'الفريق']); if (['gm', 'ceo'].includes(r)) n.push(['team', '👤', 'الموظفون']); if (['gm', 'ceo', 'doctors', 'nursing', 'nurse', 'doctor'].includes(r)) n.push(['cases', '🩺', 'الحالات']); n.push(['guide', '📖', 'الدليل']); return n; };
+const NAV = () => { const r = S.me.role; const n = [['dash', '📊', 'الرئيسية'], ['vehicles', '🚑', 'السيارات']]; if (['gm', 'ceo'].includes(r)) n.push(['crew', '🧑‍🤝‍🧑', 'الطواقم']); n.push(['sites', '📍', 'البريمات']); if (KIND[r] || r === 'gm') n.push(['inspect', '✅', 'الفحص']); n.push(['faults', '🛠️', 'الأعطال']); n.push(['inv', '📦', 'العهدة']); if (r === 'gm') n.push(['cat', '📋', 'كتالوج الأصناف']); if (['gm', 'ceo'].includes(r)) n.push(['bk', '💾', 'النسخ الاحتياطية']); if (['gm', 'ceo'].includes(r)) n.push(['arch', '🗄️', 'الموقوفة']); if (MANAGES[r]) n.push(['staff', '👥', 'الفريق']); if (['gm', 'ceo'].includes(r)) n.push(['team', '👤', 'الموظفون']); if (['gm', 'ceo', 'doctors', 'nursing', 'nurse', 'doctor'].includes(r)) n.push(['cases', '🩺', 'الحالات']); n.push(['guide', '📖', 'الدليل']); return n; };
 const NAV_PRIORITY = ['dash', 'vehicles', 'inspect', 'inv', 'cases', 'faults', 'sites', 'crew', 'staff', 'team', 'guide'];
 function navPrimary(nav) { const keys = NAV_PRIORITY.filter((k) => nav.some(([x]) => x === k)); const pick = keys.slice(0, 4); return nav.filter(([k]) => pick.includes(k)).sort((a, b) => pick.indexOf(a[0]) - pick.indexOf(b[0])); }
 function moreSheet(items) {
@@ -89,7 +90,7 @@ function render() {
  document.querySelectorAll('[data-p]').forEach((b) => b.onclick = () => { S.page = b.dataset.p; S.vid = null; render(); });
  document.querySelectorAll('[data-more]').forEach((b) => b.onclick = () => moreSheet(rest));
  $('#out').onclick = askLogout; $('#out2').onclick = askLogout;
- const v = $('#view'); ({ dash, vehicles: vehiclesV, crew: crewV, sites: sitesV, faults: faultsV, inv: invV, cat: catV, inspect: inspectV, staff: staffV, team: teamV, cases: casesV, guide: guideV, bk: bkV }[S.page])(v);
+ const v = $('#view'); ({ dash, vehicles: vehiclesV, crew: crewV, sites: sitesV, faults: faultsV, inv: invV, cat: catV, inspect: inspectV, staff: staffV, team: teamV, cases: casesV, guide: guideV, bk: bkV, arch: archV }[S.page])(v);
 }
 function dash(v) {
  if (['gm', 'ceo'].includes(S.me.role)) return execDash(v);
@@ -199,7 +200,7 @@ async function vehicleV(v) {
  <div class="ams-card"><div class="ams-row"><h3>طاقم السيارة</h3>${crewEdit ? '<span class="muted">اختار الاسم وبيتحفظ على طول</span>' : ''}</div>
   ${crewEdit ? `<div class="ams-form2" style="margin-top:8px">${crewSel('nurse', x.nurse_id, 'cn', x.site_id)}${crewSel('doctor', x.doctor_id, 'cd', x.site_id)}${crewSel('driver', x.driver_id, 'cv', x.site_id)}</div>` : `<div class="crew-chips">${crewChips(x)}</div>`}
   <div id="clogbox" style="margin-top:8px"><p class="muted">جاري تحميل سجل الطاقم...</p></div></div>
- ${canFault ? '<button class="ams-btn red" id="fa" style="margin-top:12px">⚠️ تسجيل عطل</button>' : ''}</div>
+ ${canFault ? '<button class="ams-btn red" id="fa" style="margin-top:12px">⚠️ تسجيل عطل</button>' : ''}${['gm', 'ceo'].includes(S.me.role) ? '<button class="ams-btn ghost" data-arch="vehicle" data-id="' + x.id + '" style="margin-top:12px">🗄️ إيقاف السيارة</button>' : ''}</div>
  <div class="ams-card"><div class="ams-row"><h3>العهدة (${sm.ok} من ${sm.total})</h3><button class="ams-btn sm ghost" id="invgo">فتح العهدة</button></div><p class="muted">الأصناف الناقصة: ${esc(sm.missing ? String(sm.missing).split('، ').slice(0, 6).join('، ') : 'لا شيء')}</p>${Number(sm.expired) ? `<p class="ams-exp">⚠️ ${sm.expired} صنف منتهي الصلاحية</p>` : ''}${Number(sm.soon_exp) ? `<p class="ams-soon">⏳ ${sm.soon_exp} صنف قرب انتهاء الصلاحية</p>` : ''}</div>
  <div class="ams-card"><h3>الأعطال (${fl.length})</h3>${fl.map((f) => `<p>${f.status === 'resolved' ? '✅' : '🛠️'} ${esc(f.description)} <span class="muted">- ${SEV[f.severity]} - ${FST[f.status]} - ${fmt(f.created_at)}</span></p>`).join('') || '<p class="muted">لا أعطال</p>'}</div>
  <div class="ams-card"><h3>سجل الفحوصات (${il.length})</h3><ul class="ams-hist">${il.map((i) => `<li><div class="ams-row"><b>فحص ${KIND_AR[i.kind]}</b>${badge(i.result)}</div><p class="muted">${fmt(i.created_at)}${i.inspector ? ' · ' + esc(staffName(i.inspector) || '') : ''} ${i.notes ? '- ' + esc(i.notes) : ''}</p></li>`).join('') || '<li class="muted">لا فحوصات بعد</li>'}</ul></div>`;
@@ -367,12 +368,12 @@ function catV(v) {
   v.innerHTML = `<h2 class="ams-h">كتالوج الأصناف (${S.cat.length})</h2>
     <p class="muted">الكمية القياسية لكل صنف. كل سيارة تبدأ بها وتقدر تختلف بعد كده.</p>
     <div class="ams-card"><div style="max-height:520px;overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:13px">
-      <thead><tr style="background:#f4f8ff;position:sticky;top:0"><th style="padding:6px">#</th><th style="padding:6px;text-align:right">الصنف</th><th style="padding:6px">النوع</th><th style="padding:6px">الكمية القياسية</th><th style="padding:6px">نشط</th></tr></thead>
+      <thead><tr style="background:#f4f8ff;position:sticky;top:0"><th style="padding:6px">#</th><th style="padding:6px;text-align:right">الصنف</th><th style="padding:6px">النوع</th><th style="padding:6px">الكمية القياسية</th><th style="padding:6px">نشط</th><th style="padding:6px"></th></tr></thead>
       <tbody>${S.cat.map((c) => `<tr style="border-top:1px solid #eef3fa"><td style="padding:5px">${c.ord}</td>
         <td style="padding:5px"><input data-n="${c.id}" value="${esc(c.name)}" style="width:100%;font:inherit;padding:4px;border:1px solid #dbe4f2;border-radius:8px"></td>
         <td style="padding:5px"><select data-c="${c.id}" style="font:inherit;padding:4px">${CAT_AR.map((k) => `<option ${c.category === k ? 'selected' : ''}>${k}</option>`).join('')}</select></td>
         <td style="padding:5px"><input data-q="${c.id}" type="number" min="0" value="${c.std_qty}" style="width:70px;font:inherit;padding:4px;border:1px solid #dbe4f2;border-radius:8px"></td>
-        <td style="padding:5px"><input data-a="${c.id}" type="checkbox" ${c.active ? 'checked' : ''}></td></tr>`).join('')}</tbody></table></div>
+        <td style="padding:5px"><input data-a="${c.id}" type="checkbox" ${c.active ? 'checked' : ''}></td><td style="padding:5px"><button class="ams-btn sm ghost" data-arch="item" data-id="${c.id}">🗄️</button></td></tr>`).join('')}</tbody></table></div>
       <button class="ams-btn" id="csave" style="margin-top:10px">حفظ التعديلات</button></div>`;
   v.querySelector('#csave').onclick = async () => {
     const btn = v.querySelector('#csave'); btn.disabled = true;
@@ -402,7 +403,7 @@ function sitesV(v) {
  const canManage = ['gm', 'ceo'].includes(S.me.role);
  const vsOf = (id) => S.vehicles.filter((x) => x.site_id === id);
  v.innerHTML = `<h2 class="ams-h">البريمات (${S.sites.length})</h2>${canManage ? '<div class="ams-card"><h3>إضافة بريمة جديدة</h3><div class="ams-form2"><label>اسم البريمة<input id="ns" placeholder="مثال: بريمة 2"></label><button class="ams-btn" id="ad">إضافة بريمة</button></div><p class="muted">بعد إضافة البريمة تقدر تنقل لها السيارات من تبويب السيارات، وتضيف له الفريق من تبويب الموظفون.</p></div>' : ''}
- <div class="ams-cards">${S.sites.map((s) => { const vs = vsOf(s.id); const withCrew = vs.filter((x) => crewFull(x)).length; return `<div class="ams-card"><div class="ams-row"><b>📍 ${esc(s.name)}</b><span class="ams-code">${vs.length} سيارة</span></div><p class="muted">👥 طواقم كاملة: ${withCrew} من ${vs.length}</p><div class="ams-chips">${vs.map((x) => `<span class="ams-code" style="cursor:pointer" data-v="${x.id}">${esc(x.name)}</span>`).join('') || '<span class="muted">لا سيارات</span>'}</div>${canManage ? `<div class="ams-row" style="margin-top:10px"><button class="ams-btn sm ghost" data-rn="${s.id}">تعديل الاسم</button></div>` : ''}</div>`; }).join('') || '<div class="ams-card muted">لم تضف بريمات بعد</div>'}</div>`;
+ <div class="ams-cards">${S.sites.map((s) => { const vs = vsOf(s.id); const withCrew = vs.filter((x) => crewFull(x)).length; return `<div class="ams-card"><div class="ams-row"><b>📍 ${esc(s.name)}</b><span class="ams-code">${vs.length} سيارة</span></div><p class="muted">👥 طواقم كاملة: ${withCrew} من ${vs.length}</p><div class="ams-chips">${vs.map((x) => `<span class="ams-code" style="cursor:pointer" data-v="${x.id}">${esc(x.name)}</span>`).join('') || '<span class="muted">لا سيارات</span>'}</div>${canManage ? `<div class="ams-row" style="margin-top:10px"><button class="ams-btn sm ghost" data-rn="${s.id}">تعديل الاسم</button><button class="ams-btn sm ghost" data-arch="site" data-id="${s.id}">🗄️ إيقاف</button></div>` : ''}</div>`; }).join('') || '<div class="ams-card muted">لم تضف بريمات بعد</div>'}</div>`;
  v.querySelectorAll('[data-v]').forEach((b) => b.onclick = () => { S.page = 'vehicles'; S.vid = b.dataset.v; render(); });
  if (canManage) {
   $('#ad').onclick = async () => { const n = $('#ns').value.trim(); if (!n) return toast('اكتب اسم البريمة'); const b = $('#ad'); b.disabled = true; const { error } = await sb.from('sites').insert({ name: n }); if (error) { b.disabled = false; return toast('تعذر الإضافة: ' + error.message); } toast('تمت إضافة البريمة'); await loadAll(); render(); };
@@ -566,7 +567,7 @@ function teamV(v) {
    <p class="muted">الرقم الوظيفي (للدخول): <span class="ams-code">${esc(p.username || '')}</span></p>
    ${staffLine(p)}
    <p class="muted">📍 ${esc(p.site_id ? siteName(p.site_id) : 'بدون بريمة')}${crewOf(p) ? ' · 🚑 ' + esc(crewOf(p)) : ''}</p>
-   ${canEdit && !isMgr(p) ? `<div class="ams-row" style="margin-top:6px;flex-wrap:wrap;gap:8px"><select data-pa="${p.id}" style="max-width:170px;font:inherit;padding:8px;border:1px solid #c8d5ea;border-radius:10px"><option value="">بدون بريمة</option>${S.sites.map((s) => `<option value="${s.id}" ${p.site_id === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select><select data-pr="${p.id}" style="max-width:130px;font:inherit;padding:8px;border:1px solid #c8d5ea;border-radius:10px"><option value="nurse" ${p.role === 'nurse' ? 'selected' : ''}>ممرض</option><option value="doctor" ${p.role === 'doctor' ? 'selected' : ''}>طبيب</option><option value="driver" ${p.role === 'driver' ? 'selected' : ''}>سائق</option></select><button class="ams-btn sm ghost" data-ed="${p.id}">تعديل البيانات</button><button class="ams-btn sm ghost" data-rp="${p.id}">كلمة مرور جديدة</button></div>` : ''}
+   ${canEdit && !isMgr(p) ? `<div class="ams-row" style="margin-top:6px;flex-wrap:wrap;gap:8px"><select data-pa="${p.id}" style="max-width:170px;font:inherit;padding:8px;border:1px solid #c8d5ea;border-radius:10px"><option value="">بدون بريمة</option>${S.sites.map((s) => `<option value="${s.id}" ${p.site_id === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select><select data-pr="${p.id}" style="max-width:130px;font:inherit;padding:8px;border:1px solid #c8d5ea;border-radius:10px"><option value="nurse" ${p.role === 'nurse' ? 'selected' : ''}>ممرض</option><option value="doctor" ${p.role === 'doctor' ? 'selected' : ''}>طبيب</option><option value="driver" ${p.role === 'driver' ? 'selected' : ''}>سائق</option></select><button class="ams-btn sm ghost" data-ed="${p.id}">تعديل البيانات</button><button class="ams-btn sm ghost" data-rp="${p.id}">كلمة مرور جديدة</button><button class="ams-btn sm ghost" data-arch="staff" data-id="${p.id}">🗄️ إيقاف</button></div>` : ''}
  </div>`).join('') || (q ? emptyCard('مفيش نتائج للبحث', 'جرّب اسم تاني أو رقم وظيفي أو رقم هاتف.', '<button class="ams-btn sm ghost" id="tclear">مسح البحث</button>') : emptyCard('مفيش حد في القسم ده', 'اختار قسم تاني من فوق، أو ضيف موظف جديد من الخانة اللي فوق.'))}</div>`;
  v.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { S.teamTab = b.dataset.t; teamV(v); });
  const tgo = debounce((val, pos) => { S.teamQ = val; teamV(v); const n = $('#tq'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } });
@@ -832,6 +833,75 @@ function bkV(v) {
  };
  bkRender();
 }
+
+const ARCH_KIND = { vehicle: 'vehicles', staff: 'profiles', item: 'catalog_items', site: 'sites' };
+const ARCH_NAME = { vehicle: 'السيارة', staff: 'الموظف', item: 'الصنف', site: 'البريمة' };
+const ARCH_LINKS = {
+ vehicle: [['cases', 'vehicle_id'], ['faults', 'vehicle_id'], ['inspections', 'vehicle_id'], ['vehicle_items', 'vehicle_id'], ['vehicle_crew_log', 'vehicle_id']],
+ staff: [['cases', 'created_by'], ['faults', 'reported_by'], ['inspections', 'inspector'], ['vehicle_crew_log', 'profile_id']],
+ item: [['vehicle_items', 'catalog_id']],
+ site: [['vehicles', 'site_id'], ['profiles', 'site_id'], ['cases', 'site_id']]
+};
+async function logAct(action, detail) {
+ try { await sb.from('activity_log').insert({ actor: S.me.id, action, detail }); } catch (e) {}
+}
+async function archRec(kind, id) {
+ if (!['gm', 'ceo'].includes(S.me.role)) return toast('الإيقاف للمدير العام بس');
+ const t = ARCH_KIND[kind]; if (!t) return;
+ const m = modal(`<h3>إيقاف ${ARCH_NAME[kind]}</h3><p class="muted">الحاجة الموقوفة بتختفي من كل القوايم والاختيارات، وبتفضل في قاعدة البيانات. تقدر ترجّعها من شاشة «الموقوفة».</p><label>السبب (مطلوب)<input id="arq" placeholder="مثال: اتسجلت بالغلط"></label><div class="ams-row" style="margin-top:10px"><button class="ams-btn red" id="arok">إيقاف</button><button class="ams-btn ghost" data-close="1">إلغاء</button></div>`);
+ m.querySelector('#arok').onclick = async () => {
+  const r = m.querySelector('#arq').value.trim();
+  if (!r) return toast('اكتب سبب الإيقاف');
+  const { error } = await sb.from(t).update({ archived_at: new Date().toISOString(), archived_by: S.me.id, archive_reason: r }).eq('id', id);
+  if (error) return toast('تعذر الإيقاف: ' + error.message);
+  await logAct('archive_' + kind, ARCH_NAME[kind] + ' ' + id + ' — ' + r);
+  m.remove(); toast('تم الإيقاف'); await loadAll(); render();
+ };
+}
+async function restRec(kind, id) {
+ const t = ARCH_KIND[kind]; if (!t) return;
+ const { error } = await sb.from(t).update({ archived_at: null, archived_by: null, archive_reason: null }).eq('id', id);
+ if (error) return toast('تعذر الاسترجاع: ' + error.message);
+ await logAct('restore_' + kind, ARCH_NAME[kind] + ' ' + id);
+ toast('تم الاسترجاع'); await loadAll(); render();
+}
+async function delRec(kind, id) {
+ if (S.me.role !== 'gm') return toast('الحذف النهائي للمدير العام بس');
+ const t = ARCH_KIND[kind]; if (!t) return;
+ const busy = [];
+ for (const [tbl, col] of (ARCH_LINKS[kind] || [])) {
+  const { count } = await sb.from(tbl).select('id', { count: 'exact', head: true }).eq(col, id);
+  if (count) busy.push(tbl);
+ }
+ if (busy.length) return toast('مينفعش يتحذف نهائي: في بيانات مربوطة بيه (' + busy.join(', ') + '). استخدم الإيقاف.');
+ if (!confirm('حذف نهائي؟ مفيش رجوع بعد كده.')) return;
+ const { error } = await sb.from(t).delete().eq('id', id);
+ if (error) return toast('تعذر الحذف: ' + error.message);
+ await logAct('delete_' + kind, ARCH_NAME[kind] + ' ' + id);
+ toast('تم الحذف'); await loadAll(); render();
+}
+async function archV(v) {
+ if (!['gm', 'ceo'].includes(S.me.role)) { v.innerHTML = '<div class="ams-card"><p>الشاشة دي للمدير العام بس.</p></div>'; return; }
+ v.innerHTML = `<h2 class="ams-h">الموقوفة</h2><p class="muted">كل حاجة موقوفة مع سبب الإيقاف ومين وقفه. الاسترجاع بيرجّعها زي ما كانت. الحذف النهائي للمدير العام وبس، ولو في أي بيانات مربوطة بالحاجة النظام بيرفض.</p><div id="archbox"><p class="muted">بيتحمّل...</p></div>`;
+ const box = v.querySelector('#archbox');
+ const defs = [['vehicles', 'vehicle', 'السيارات', 'name'], ['profiles', 'staff', 'الموظفون', 'full_name'], ['catalog_items', 'item', 'الأصناف', 'name'], ['sites', 'site', 'البريمات', 'name']];
+ let html = '';
+ for (const [tbl, kind, label, col] of defs) {
+  const { data } = await sb.from(tbl).select('*').not('archived_at', 'is', null).order('archived_at', { ascending: false });
+  const rows = data || [];
+  html += `<div class="ams-card"><h3>${label} (${rows.length})</h3>${rows.length ? rows.map((r) => `<div class="ams-row" style="border-bottom:1px solid #e6edf7;padding:8px 0;align-items:center"><div><b>${esc(r[col] || '')}</b><div class="muted" style="font-size:12px">${esc(r.archive_reason || 'بدون سبب')} · ${fmt(r.archived_at)}</div></div><div class="ams-row" style="gap:6px"><button class="ams-btn sm" data-rest="${kind}" data-id="${r.id}">استرجاع</button><button class="ams-btn sm ghost" data-del="${kind}" data-id="${r.id}">حذف نهائي</button></div></div>`).join('') : '<p class="muted">مفيش حاجة موقوفة</p>'}</div>`;
+ }
+ box.innerHTML = html;
+ box.querySelectorAll('[data-rest]').forEach((b) => b.onclick = () => restRec(b.dataset.rest, b.dataset.id));
+ box.querySelectorAll('[data-del]').forEach((b) => b.onclick = () => delRec(b.dataset.del, b.dataset.id));
+}
+document.addEventListener('click', (e) => {
+ const b = e.target.closest ? e.target.closest('[data-arch]') : null;
+ if (!b) return;
+ e.preventDefault();
+ archRec(b.dataset.arch, b.dataset.id);
+});
+
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 boot();
