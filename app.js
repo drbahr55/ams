@@ -848,7 +848,7 @@ async function logAct(action, detail) {
 async function archRec(kind, id) {
  if (!['gm', 'ceo'].includes(S.me.role)) return toast('الإيقاف للمدير العام بس');
  const t = ARCH_KIND[kind]; if (!t) return;
- const m = modal(`<h3>إيقاف ${ARCH_NAME[kind]}</h3><p class="muted">الحاجة الموقوفة بتختفي من كل القوايم والاختيارات، وبتفضل في قاعدة البيانات. تقدر ترجّعها من شاشة «الموقوفة».</p><label>السبب (مطلوب)<input id="arq" placeholder="مثال: اتسجلت بالغلط"></label><div class="ams-row" style="margin-top:10px"><button class="ams-btn red" id="arok">إيقاف</button><button class="ams-btn ghost" data-close="1">إلغاء</button></div>`);
+ const m = modal(`<h3>إيقاف ${ARCH_NAME[kind]}</h3><p class="muted">الحاجة الموقوفة بتختفي من كل القوايم والاختيارات، وبتفضل في قاعدة البيانات. تقدر ترجّعها من شاشة «الموقوفة».</p><label>السبب (مطلوب)<input id="arq" placeholder="مثال: تسجيل مكرر بالغلط"></label><div class="ams-row" style="margin-top:10px"><button class="ams-btn red" id="arok">إيقاف</button><button class="ams-btn ghost" data-close="1">إلغاء</button></div>`);
  m.querySelector('#arok').onclick = async () => {
   const r = m.querySelector('#arq').value.trim();
   if (!r) return toast('اكتب سبب الإيقاف');
