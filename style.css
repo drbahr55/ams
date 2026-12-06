@@ -367,3 +367,9 @@ body:has(.ams-login) .ams-foot b{color:#f5c451}
 .modal{grid-template-columns:minmax(0,1fr);justify-items:center}
 .modal .box{box-sizing:border-box;width:100%;min-width:0;max-width:min(420px,100%);overflow-x:auto}
 .modal .box table{max-width:100%}
+
+@media (max-width:800px){
+  .modal .box > div[style*="auto-fit"]{grid-template-columns:repeat(2,minmax(0,1fr)) !important;width:100%;min-width:0}
+  .modal .box > div[style*="auto-fit"] label{min-width:0;overflow:hidden}
+  .modal .box > div[style*="auto-fit"] select{width:100%;max-width:100%;min-width:0}
+}
