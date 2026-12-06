@@ -690,15 +690,47 @@ function casesV(v) {
  </div>
  <div class="ams-filters" style="grid-template-columns:2fr 1fr auto"><input id="cq" placeholder="بحث بالاسم أو رقم الحالة أو الرقم القومي" value="${esc(S.caseQ || '')}"><span id="cbusy" class="muted" style="font-size:12px"></span><select id="cf"><option value="all" ${fl === 'all' ? 'selected' : ''}>كل الحالات</option><option value="open" ${fl === 'open' ? 'selected' : ''}>مفتوحة</option><option value="closed" ${fl === 'closed' ? 'selected' : ''}>مغلقة</option></select>${canAdd ? '<button class="ams-btn" id="cnew">+ حالة جديدة</button>' : '<span></span>'}</div>
  ${list.length ? list.map((c) => `<div class="ams-card"><div class="ams-row"><b>#${c.case_no} · ${esc(c.case_name)}</b><span class="ams-badge ${c.status === 'closed' ? 'ams-ready' : 'ams-warn'}">${c.status === 'closed' ? 'مغلقة' : 'مفتوحة'}</span></div><p class="muted">${fmt(c.created_at)} · ${esc(siteName(c.site_id))}${c.vehicle_id ? ' · ' + esc(vName(c.vehicle_id)) : ''}${c.created_by ? ' · بواسطة ' + esc(staffName(c.created_by) || '—') : ''}</p><div class="ams-row" style="margin-top:8px"><button class="ams-btn sm" data-oc="${c.id}">عرض الحالة</button></div></div>`).join('') : '<div class="ams-card muted">لا توجد حالات مطابقة</div>'}
- <div class="ams-card"><h3>التقرير الشهري والسنوي</h3><div class="ams-filters" style="grid-template-columns:1fr"><select id="cy">${years.sort().reverse().map((y) => `<option value="${y}" ${y === yr ? 'selected' : ''}>${y}</option>`).join('')}</select></div>
-  <div style="margin-top:10px">${rows}</div>
-  <p class="muted" style="margin-top:8px">إجمالي ${yr}: <b>${yearTotal}</b> حالة · إجمالي ${ys}: <b>${yearN}</b> حالة</p></div>`;
+ `${repCard(yr, years, ys)}`;
  const cgo = debounce((val, pos) => { S.caseQ = val; casesV(v); const n = $('#cq'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } });
  if ($('#cq')) $('#cq').oninput = (e) => { const val = e.target.value, pos = e.target.selectionStart; const b = $('#cbusy'); if (b) b.textContent = 'بيدور...'; cgo(val, pos); };
  if ($('#cf')) $('#cf').onchange = (e) => { S.caseFilter = e.target.value; casesV(v); };
- if ($('#cy')) $('#cy').onchange = (e) => { S.caseYear = e.target.value; casesV(v); };
+ if ($('#cy')) $('#cy').onchange = (e) => { S.caseYear = e.target.value; S.repMonth = 'all'; casesV(v); };
+ if ($('#cm')) $('#cm').onchange = (e) => { S.repMonth = e.target.value; casesV(v); };
  if ($('#cnew')) $('#cnew').onclick = () => newCase();
  v.querySelectorAll('[data-oc]').forEach((b) => b.onclick = () => { const c = all.find((x) => x.id === b.dataset.oc); if (c) openCase(c); });
+}
+
+function repCard(yr, years, ys) {
+ const mgr = ['gm', 'ceo', 'doctors', 'nursing', 'maint', 'movement'].includes(S.me.role);
+ const all = S.cases || [], flt = S.faults || [], ins = S.insp || [], veh = S.vehicles || [], sites = S.sites || [];
+ const MON = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+ const sel = S.repMonth || 'all';
+ const siteOf = (vid) => { const v = veh.find((x) => x.id === vid); return v ? v.site_id : null; };
+ const cSite = (c) => c.site_id || siteOf(c.vehicle_id);
+ const inP = (iso, p) => !!iso && String(iso).slice(0, p.length) === p;
+ const cnt = (arr, get, p) => arr.filter((x) => inP(get(x), p)).length;
+ const mrow = MON.map((mn, i) => {
+  const p = yr + '-' + String(i + 1).padStart(2, '0'), on = sel === p;
+  return `<div class="ams-row" style="border-bottom:1px solid #e6edf7;padding:6px 0;${on ? 'background:#eef4ff;border-radius:8px' : ''}"><span><b>${mn}</b></span><span style="font-size:12px">حالات <b>${cnt(all, (c) => c.created_at, p)}</b> · مغلقة <b>${cnt(all, (c) => c.closed_at, p)}</b>${mgr ? ` · أعطال <b>${cnt(flt, (f) => f.created_at, p)}</b> · إصلاح <b>${cnt(flt, (f) => f.resolved_at, p)}</b> · فحوصات <b>${cnt(ins, (i) => i.created_at, p)}</b>` : ''}</span></div>`;
+ }).join('');
+ const per = sel === 'all' ? yr : sel;
+ const rowsSite = sites.map((s) => {
+  const cs = all.filter((c) => cSite(c) === s.id && inP(c.created_at, per));
+  const fs = flt.filter((f) => siteOf(f.vehicle_id) === s.id && inP(f.created_at, per));
+  const is = ins.filter((i) => siteOf(i.vehicle_id) === s.id && inP(i.created_at, per));
+  const vs = veh.filter((v) => v.site_id === s.id);
+  return { n: s.name, cs: cs.length, cc: cs.filter((c) => c.status === 'closed').length, fs: fs.length, fr: fs.filter((f) => f.status === 'resolved').length, is: is.length, vr: vs.filter((v) => v.status === 'READY').length, vt: vs.length };
+ });
+ const tot = rowsSite.reduce((a, r) => ({ cs: a.cs + r.cs, cc: a.cc + r.cc, fs: a.fs + r.fs, fr: a.fr + r.fr, is: a.is + r.is, vr: a.vr + r.vr, vt: a.vt + r.vt }), { cs: 0, cc: 0, fs: 0, fr: 0, is: 0, vr: 0, vt: 0 });
+ const line = (t, r, bold) => `<div class="ams-row" style="border-bottom:1px solid #e6edf7;padding:6px 0"><span>${bold ? '<b>' + t + '</b>' : t}</span><span style="font-size:12px">حالات <b>${r.cs}</b> (${r.cc} مغلقة) · أعطال <b>${r.fs}</b> (${r.fr} تم إصلاحها) · فحوصات <b>${r.is}</b> · جاهزية <b>${r.vt ? Math.round(r.vr / r.vt * 100) : 0}%</b></span></div>`;
+ const perName = sel === 'all' ? 'سنة ' + yr : MON[Number(sel.slice(5, 7)) - 1] + ' ' + yr;
+ return `<div class="ams-card"><h3>التقرير الشهري والسنوي</h3>
+  <div class="ams-filters" style="grid-template-columns:1fr 1fr"><select id="cy">${years.sort().reverse().map((y) => `<option value="${y}" ${y === yr ? 'selected' : ''}>${y}</option>`).join('')}</select><select id="cm"><option value="all" ${sel === 'all' ? 'selected' : ''}>كل سنة ${yr}</option>${MON.map((mn, i) => { const p = yr + '-' + String(i + 1).padStart(2, '0'); return `<option value="${p}" ${sel === p ? 'selected' : ''}>${mn} ${yr}</option>`; }).join('')}</select></div>
+  <div style="margin-top:10px">${mrow}</div>
+  ${mgr ? `<h3 style="margin-top:14px">تفصيل ${perName} حسب البريمة</h3>${rowsSite.map((r) => line(esc(r.n), r)).join('')}${line('الإجمالي', tot, true)}
+   <p class="muted" style="margin-top:8px">من غير أي بيانات مرضى: أسماء وأرقام المرضى مش بتظهر في التقرير خالص.</p>
+   <p class="muted" style="margin-top:4px">الجاهزية محسوبة على حالة السيارات دلوقتي، مش على آخر يوم في الفترة.</p>` : ''}
+  <p class="muted" style="margin-top:8px">إجمالي ${yr}: <b>${cnt(all, (c) => c.created_at, yr)}</b> حالة · إجمالي ${ys}: <b>${cnt(all, (c) => c.created_at, ys)}</b> حالة</p></div>`;
 }
 
 function crewV(v) {
