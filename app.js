@@ -8,17 +8,19 @@ const ROLE = { gm: 'المدير العام', ceo: 'مدير عام الشركة
 const SEV = { minor: 'بسيط', major: 'جسيم' }, FST = { open: 'مفتوح', in_progress: 'جاري الإصلاح', resolved: 'تم الإصلاح' };
 const STATES = ['سليم', 'ناقص', 'تالف', 'منتهي الصلاحية', 'يحتاج صيانة', 'غير متوفر'];
 const it = (n, c = false) => ({ n, c });
-const SECTIONS = [
- { id: 'meds', t: 'فحص الأدوية', i: '💊', items: [it('أدوية الطوارئ (أدرينالين، أتروبين)', 1), it('المسكنات وخافضات الحرارة'), it('محاليل الوريد'), it('تواريخ الصلاحية وحالة العبوات')] },
- { id: 'supplies', t: 'فحص المستلزمات الطبية', i: '🩹', items: [it('القفازات والكمامات'), it('الشاش والقطن والضمادات'), it('الكانيولات والسرنجات'), it('مستلزمات الإسعافات الأولية')] },
- { id: 'devices', t: 'فحص الأجهزة الطبية', i: '🩺', items: [it('جهاز الضغط والسكر والحرارة'), it('جهاز قياس الأكسجين'), it('أسطوانة الأكسجين والمنظم', 1), it('جهاز الشفط'), it('جهاز الصدمات (AED)', 1)] },
- { id: 'interior', t: 'فحص التجهيزات الداخلية', i: '🛏️', items: [it('سرير نقل المريض والنقالة', 1), it('أدوات التثبيت والنقل'), it('نظافة وترتيب السيارة')] },
- { id: 'tech', t: 'الفحص الفني للسيارة', i: '🔧', items: [it('المحرك', 1), it('الإطارات', 1), it('الفرامل', 1), it('الإضاءة والبطارية'), it('التكييف'), it('الإشارات التحذيرية وجهاز الإنذار', 1)] }];
-const KIND = { nurse: ['nursing', ['meds', 'supplies', 'interior']], doctor: ['medical', ['devices', 'meds']], maint: ['maintenance', ['tech']], movement: ['movement', ['tech']] };
-const KIND_AR = { nursing: 'تمريض', medical: 'طبي', maintenance: 'صيانة', movement: 'حركة' };
+const INSP7 = [
+ { id: 'clean', t: 'نظافة سيارة الإسعاف داخليًا وخارجيًا', crit: 0 },
+ { id: 'order', t: 'تنظيم السيارة', crit: 0 },
+ { id: 'devices', t: 'فحص الأجهزة بالسيارة', crit: 1 },
+ { id: 'jard', t: 'جرد الإسعاف وإرساله على الجروب، وفي حالة النواقص يتم التبليغ بها (طبقًا لـ Ambulance check list الخاص بشركة AMS)', crit: 1, jard: 1 },
+ { id: 'sterile', t: 'تعقيم الآلات وتثبيتها في العيادة إن لزم الأمر', crit: 0 },
+ { id: 'power', t: 'التأكد أن الكهرباء الخاصة بالسيارة تعمل', crit: 1 },
+ { id: 'oxygen', t: 'التأكد أن أسطوانات الأكسجين ممتلئة', crit: 1 }];
+const KIND = { nurse: ['handover', []], doctor: ['handover', []], maint: ['handover', []], movement: ['handover', []] };
+const KIND_AR = { handover: 'تسليم وتسلّم', nursing: 'تمريض', medical: 'طبي', maintenance: 'صيانة', movement: 'حركة' };
 const MANAGES = { nursing: ['nurse'], doctors: ['doctor'], movement: ['driver'], gm: ['nurse', 'doctor', 'driver'] };
 const EDIT_V = ['gm', 'ceo', 'maint', 'movement'], FAULT_ROLES = ['gm', 'maint', 'movement', 'doctors', 'nursing', 'nurse', 'doctor', 'driver'];
-const S = { page: 'dash', me: null, sites: [], vehicles: [], faults: [], insp: [], cat: [], vi: [], staff: [], priv: {}, cases: [], vid: null, ivid: null, f: { q: '', site: '', st: '' }, siteSel: '', caseQ: '', caseFilter: 'all', caseYear: null };
+const S = { page: 'dash', me: null, sites: [], vehicles: [], faults: [], insp: [], cat: [], vi: [], invSum: {}, jopen: 0, staff: [], priv: {}, cases: [], vid: null, ivid: null, f: { q: '', site: '', st: '' }, siteSel: '', caseQ: '', caseFilter: 'all', caseYear: null };
 const $ = (s) => document.querySelector(s), esc = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const badge = (s) => `<span class="ams-badge ams-${ST[s]?.[1]}">${ST[s]?.[0] ?? s}</span>`;
 const privOf = (id) => (S.priv || {})[id] || {};
@@ -32,7 +34,7 @@ async function loadAll() {
  S.sites = (s.data || []).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
  S.vehicles = (v.data || []).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
  S.faults = f.data || []; S.insp = i.data || [];
- { const c = await sb.from('catalog_items').select('*').order('ord'); S.cat = c.data || []; const n = await sb.from('vehicle_items').select('*'); S.vi = n.data || []; }
+ { const c = await sb.from('catalog_items').select('*').order('ord'); S.cat = c.data || []; const s2 = await sb.from('v_vehicle_inv').select('*'); S.invSum = {}; (s2.data || []).forEach((q) => { S.invSum[q.vehicle_id] = q; }); }
  if (['gm', 'ceo', 'doctors', 'nursing', 'nurse', 'doctor'].includes(S.me.role)) { const c = await sb.from('cases').select('*').order('created_at', { ascending: false }).limit(1000); S.cases = c.data || []; } else { S.cases = []; }
  if (['gm', 'ceo'].includes(S.me.role)) { const p = await sb.from('profiles').select('*').order('username'); S.staff = (p.data || []).sort((a, b) => a.username.localeCompare(b.username, 'en', { numeric: true })); }
  else if ((MANAGES[S.me.role] || []).length) { const p = await sb.from('profiles').select('*').in('role', MANAGES[S.me.role]).order('username'); S.staff = (p.data || []).sort((a, b) => a.username.localeCompare(b.username, 'en', { numeric: true })); }
@@ -184,13 +186,13 @@ function vehicleV(v) {
  const x = S.vehicles.find((a) => a.id === S.vid); const r = S.me.role; const canEdit = EDIT_V.includes(r); const crewEdit = ['gm', 'ceo'].includes(r); const mine = (S.me.site_id && S.me.site_id === x.site_id);
  const canFault = FAULT_ROLES.includes(r) && (['gm', 'maint', 'movement', 'doctors', 'nursing'].includes(r) || mine);
  const fl = S.faults.filter((f) => f.vehicle_id === x.id), il = S.insp.filter((i) => i.vehicle_id === x.id);
- const vrows = viOf(x.id), vok = vrows.filter((r) => r.state === 'موجود' || r.state === 'يعمل').length;
+ const sm = S.invSum[x.id] || { total: 0, ok: 0, missing: '' };
  v.innerHTML = `<div class="ams-backbar"><button class="ams-back" id="bk">→ رجوع</button></div><div class="ams-card"><div class="ams-vhead"><h2>${esc(x.name)}</h2>${badge(x.status)}</div>
  ${canEdit ? `<div class="ams-form2" style="margin-top:12px"><label>رقم اللوحة<input id="pl" value="${esc(x.plate || '')}" placeholder="الرقم المكتوب على السيارة"></label><label>البريمة<select id="st"><option value="">بدون بريمة</option>${S.sites.map((s) => `<option value="${s.id}" ${x.site_id === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label><label>الموديل<input id="md" value="${esc(x.model || '')}"></label>${['gm', 'ceo', 'maint'].includes(r) ? `<label>الحالة<select id="sx">${Object.entries(ST).map(([k, [t]]) => `<option value="${k}" ${x.status === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}${crewEdit ? crewSel('nurse', x.nurse_id, 'cn', x.site_id) + crewSel('doctor', x.doctor_id, 'cd', x.site_id) + crewSel('driver', x.driver_id, 'cv', x.site_id) : ''}<button class="ams-btn" id="sv">حفظ</button></div>`
  : `<dl class="ams-facts"><div><dt>رقم اللوحة</dt><dd>${esc(x.plate || 'لم تسجل بعد')}</dd></div><div><dt>البريمة</dt><dd>${esc(siteName(x.site_id))}</dd></div><div><dt>الموديل</dt><dd>${esc(x.model || '-')}</dd></div></dl>`}
  ${crewEdit ? '' : `<div class="crew-box"><h4>طاقم السيارة</h4><div class="crew-chips">${crewChips(x)}</div></div>`}
  ${canFault ? '<button class="ams-btn red" id="fa" style="margin-top:12px">⚠️ تسجيل عطل</button>' : ''}</div>
- <div class="ams-card"><div class="ams-row"><h3>العهدة (${vok} من ${vrows.length})</h3><button class="ams-btn sm ghost" id="invgo">فتح العهدة</button></div><p class="muted">الأصناف الناقصة: ${esc(vrows.filter((r) => !['موجود', 'يعمل'].includes(r.state)).map((r) => catOf(r.catalog_id).name).slice(0, 6).join('، ') || 'لا شيء')}</p></div>
+ <div class="ams-card"><div class="ams-row"><h3>العهدة (${sm.ok} من ${sm.total})</h3><button class="ams-btn sm ghost" id="invgo">فتح العهدة</button></div><p class="muted">الأصناف الناقصة: ${esc(sm.missing ? String(sm.missing).split('، ').slice(0, 6).join('، ') : 'لا شيء')}</p>${Number(sm.expired) ? `<p class="ams-exp">⚠️ ${sm.expired} صنف منتهي الصلاحية</p>` : ''}${Number(sm.soon_exp) ? `<p class="ams-soon">⏳ ${sm.soon_exp} صنف قرب انتهاء الصلاحية</p>` : ''}</div>
  <div class="ams-card"><h3>الأعطال (${fl.length})</h3>${fl.map((f) => `<p>${f.status === 'resolved' ? '✅' : '🛠️'} ${esc(f.description)} <span class="muted">- ${SEV[f.severity]} - ${FST[f.status]} - ${fmt(f.created_at)}</span></p>`).join('') || '<p class="muted">لا أعطال</p>'}</div>
  <div class="ams-card"><h3>سجل الفحوصات (${il.length})</h3><ul class="ams-hist">${il.map((i) => `<li><div class="ams-row"><b>فحص ${KIND_AR[i.kind]}</b>${badge(i.result)}</div><p class="muted">${fmt(i.created_at)} ${i.notes ? '- ' + esc(i.notes) : ''}</p></li>`).join('') || '<li class="muted">لا فحوصات بعد</li>'}</ul></div>`;
  $('#bk').onclick = () => { S.vid = null; render(); };
@@ -204,7 +206,11 @@ function vehicleV(v) {
 }
 
 const CAT_AR = ['جهاز', 'مستهلك', 'دواء', 'محلول'];
-const ST_OF = (c) => (c === 'جهاز' ? ['يعمل', 'لا يعمل'] : ['موجود', 'غير موجود']);
+const today = () => new Date().toISOString().slice(0, 10);
+const fmtD = (d) => (d ? new Date(d + 'T00:00:00').toLocaleDateString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric' }) : '');
+const dayDiff = (d) => Math.round((new Date(d + 'T00:00:00') - new Date(today() + 'T00:00:00')) / 86400000);
+const expInfo = (d) => { if (!d) return null; const n = dayDiff(d); if (n < 0) return { cls: 'ams-exp', txt: 'منتهي من ' + Math.abs(n) + ' يوم' }; if (n <= 30) return { cls: 'ams-soon', txt: n === 0 ? 'ينتهي اليوم' : 'قرب الانتهاء (' + n + ' يوم)' }; return null; };
+const isOk = (s) => s === 'موجود' || s === 'يعمل';
 const myVehicles = () => {
   const r = S.me.role;
   if (['nurse', 'doctor'].includes(r)) return S.vehicles.filter((x) => x.site_id && x.site_id === S.me.site_id);
@@ -216,49 +222,113 @@ const canEditInv = (x) => {
   return ['nurse', 'doctor'].includes(r) && !!x.site_id && x.site_id === S.me.site_id;
 };
 const catOf = (id) => S.cat.find((c) => c.id === id) || {};
-const viOf = (vid) => S.vi.filter((r) => r.vehicle_id === vid);
-const stateBadge = (st) => `<span class="ams-badge ${st === 'يعمل' || st === 'موجود' ? 'ams-ready' : 'ams-notready'}">${esc(st)}</span>`;
+const itemName = (r) => (r.is_custom ? (r.custom_name || 'صنف مضاف') : (catOf(r.catalog_id).name || 'صنف'));
+const itemCat = (r) => (r.is_custom ? (r.cat || 'مستهلك') : (catOf(r.catalog_id).category || 'مستهلك'));
+const itemOrd = (r) => (r.is_custom ? 900 : (catOf(r.catalog_id).ord ?? 800));
+const stOpts = (r) => (itemCat(r) === 'جهاز' ? ['يعمل', 'لا يعمل'] : ['موجود', 'غير موجود']);
+const stateBadge = (st) => `<span class="ams-badge ${isOk(st) ? 'ams-ready' : 'ams-notready'}">${esc(st)}</span>`;
 
-function invTable(rows, editable, vid) {
-  if (!rows.length) return '<p class="muted">لا أصناف بعد. افتح «العهدة» لتطبيق كتالوج الأصناف على السيارة.</p>';
-  const byCat = {};
-  rows.forEach((r) => { const c = catOf(r.catalog_id); (byCat[c.category || 'مستهلك'] ||= []).push({ r, c }); });
-  return CAT_AR.filter((k) => byCat[k]).map((k) => `<h4 style="margin:14px 0 6px">${k} (${byCat[k].length})</h4>
-    <div class="ams-items">${byCat[k].map(({ r, c }) => `<button class="ams-item ${r.state === 'موجود' || r.state === 'يعمل' ? 'on' : 'off'}" ${editable ? `data-vi="${r.id}"` : 'disabled'}>
-      <b>${c.ord}. ${esc(c.name)}</b>
-      <span>${stateBadge(r.state)}${r.qty != null ? ` <span class="ams-code">×${r.qty}</span>` : ''}${r.expiry ? ` <span class="muted">${esc(r.expiry)}</span>` : ''}</span>
-    </button>`).join('')}</div>`).join('');
+async function loadVi(vid) {
+  const { data, error } = await sb.from('vehicle_items').select('*').eq('vehicle_id', vid);
+  if (error) { S.vi = []; toast('تعذر تحميل العهدة: ' + error.message); return []; }
+  S.vi = (data || []).sort((a, b) => itemOrd(a) - itemOrd(b) || itemName(a).localeCompare(itemName(b), 'ar'));
+  return S.vi;
 }
 
-function invV(v) {
+function invRow(r, editable) {
+  const e = expInfo(r.expiry);
+  const nm = `${r.is_custom ? '<span class="ams-cust">مضاف</span> ' : ''}${itemOrd(r) < 800 ? itemOrd(r) + '. ' : ''}${esc(itemName(r))}`;
+  return `<button class="ams-item ${isOk(r.state) ? 'on' : 'off'}" ${editable ? `data-vi="${r.id}"` : 'disabled'}>
+      <b>${nm}</b>
+      <span>${stateBadge(r.state)}${r.qty != null ? ` <span class="ams-code">×${r.qty}${r.unit ? ' ' + esc(r.unit) : ''}</span>` : ''}</span>
+      <span class="ams-dates">${r.expiry ? `<span class="${e ? e.cls : 'muted'}">صلاحية: ${esc(fmtD(r.expiry))}${e ? ' - ' + e.txt : ''}</span>` : '<span class="muted">بدون صلاحية مسجلة</span>'}${r.checked_on ? ` · <span class="muted">آخر جرد: ${esc(fmtD(r.checked_on))}</span>` : ''}</span>
+    </button>`;
+}
+
+function invTable(rows, editable) {
+  if (!rows.length) return '<p class="muted">لا أصناف بعد.</p>';
+  const byCat = {};
+  rows.forEach((r) => { const k = itemCat(r); (byCat[k] ||= []).push(r); });
+  return ['جهاز', 'مستهلك', 'دواء', 'محلول', 'مضافة'].filter((k) => byCat[k]).map((k) => `<h4 style="margin:14px 0 6px">${k === 'مضافة' ? 'أصناف مضافة' : k} (${byCat[k].length})</h4>
+    <div class="ams-items">${byCat[k].map((r) => invRow(r, editable)).join('')}</div>`).join('');
+}
+
+async function invV(v) {
   const vs = myVehicles();
   if (!S.ivid || !vs.some((a) => a.id === S.ivid)) S.ivid = vs[0]?.id || null;
   const x = vs.find((a) => a.id === S.ivid);
-  const rows = x ? viOf(x.id) : [];
-  const ok = rows.filter((r) => r.state === 'موجود' || r.state === 'يعمل').length;
-  const editable = x && canEditInv(x);
+  const editable = !!x && canEditInv(x);
   v.innerHTML = `<h2 class="ams-h">العهدة - Ambulance Check List</h2>
     <div class="ams-chips" style="margin-bottom:10px">${vs.map((a) => `<button class="ams-code" data-sel="${a.id}" style="${a.id === S.ivid ? 'background:#12326b;color:#fff' : ''}">${esc(a.name)}</button>`).join('') || '<span class="muted">لا سيارات</span>'}</div>
-    ${x ? `<div class="ams-card"><div class="ams-row"><h3>${esc(x.name)} <span class="muted">${esc(siteName(x.site_id))}</span></h3><span class="ams-code">${ok} من ${rows.length}</span></div>
-      <p class="muted">اضغط على أي صنف لتسجيل حالته وكميته.</p>${invTable(rows, editable, x.id)}</div>` : '<div class="ams-card muted">لا سيارات متاحة لحسابك</div>'}`;
+    ${x ? '<div class="ams-card" id="invcard"><p class="muted">جاري تحميل العهدة...</p></div>' : '<div class="ams-card muted">لا سيارات متاحة لحسابك</div>'}`;
   v.querySelectorAll('[data-sel]').forEach((b) => b.onclick = () => { S.ivid = b.dataset.sel; render(); });
-  v.querySelectorAll('[data-vi]').forEach((b) => b.onclick = () => itemModal(b.dataset.vi, x));
+  if (!x) return;
+  const rows = await loadVi(x.id);
+  const card = v.querySelector('#invcard'); if (!card) return;
+  const ok = rows.filter((r) => isOk(r.state)).length;
+  const exp = rows.filter((r) => r.expiry && dayDiff(r.expiry) < 0).length;
+  const soon = rows.filter((r) => r.expiry && dayDiff(r.expiry) >= 0 && dayDiff(r.expiry) <= 30).length;
+  card.innerHTML = `<div class="ams-row"><h3>${esc(x.name)} <span class="muted">${esc(siteName(x.site_id))}</span></h3><span class="ams-code">${ok} من ${rows.length}</span></div>
+    ${exp ? `<p class="ams-exp">⚠️ ${exp} صنف منتهي الصلاحية</p>` : ''}${soon ? `<p class="ams-soon">⏳ ${soon} صنف قرب انتهاء الصلاحية</p>` : ''}
+    <p class="muted">اضغط على أي صنف لتسجيل حالته وكميته وتاريخ صلاحيته.</p>
+    ${editable ? '<div class="ams-row" style="gap:8px;margin:6px 0 10px"><button class="ams-btn sm" id="invadd">+ إضافة صنف للسيارة</button><button class="ams-btn sm ghost" id="invall">تحديد الكل موجود</button></div>' : ''}
+    ${invTable(rows, editable)}`;
+  if (!editable) return;
+  card.querySelector('#invadd').onclick = () => addItemModal(x);
+  card.querySelector('#invall').onclick = async () => {
+    const bad = rows.filter((r) => !isOk(r.state));
+    if (!bad.length) return toast('كل الأصناف مسجلة موجودة');
+    const now = new Date().toISOString();
+    const dev = bad.filter((r) => stOpts(r)[0] === 'يعمل').map((r) => r.id);
+    const oth = bad.filter((r) => stOpts(r)[0] === 'موجود').map((r) => r.id);
+    if (dev.length) { const { error } = await sb.from('vehicle_items').update({ state: 'يعمل', checked_on: today(), updated_at: now }).in('id', dev); if (error) return toast('تعذر الحفظ: ' + error.message); }
+    if (oth.length) { const { error } = await sb.from('vehicle_items').update({ state: 'موجود', checked_on: today(), updated_at: now }).in('id', oth); if (error) return toast('تعذر الحفظ: ' + error.message); }
+    toast('تم تحديد ' + bad.length + ' صنف كموجود'); await loadAll(); render();
+  };
+  card.querySelectorAll('[data-vi]').forEach((b) => b.onclick = () => itemModal(b.dataset.vi, x));
 }
 
 function itemModal(viId, veh) {
-  const r0 = S.vi.find((a) => a.id === viId); const c = catOf(r0.catalog_id);
-  const opts = ST_OF(c.category);
-  const m = modal(`<h3>${esc(c.name)} - ${esc(veh.name)}</h3>
+  const r0 = S.vi.find((a) => a.id === viId); if (!r0) return;
+  const opts = stOpts(r0);
+  const m = modal(`<h3>${esc(itemName(r0))} - ${esc(veh.name)}</h3>
     <label>الحالة<select id="is">${opts.map((o) => `<option ${r0.state === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
-    <label>الكمية<input id="iq" type="number" min="0" value="${r0.qty ?? ''}" placeholder="الكمية"></label>
-    <label>الصلاحية (اختياري)<input id="ie" type="date" value="${r0.expiry || ''}"></label>
-    <label>ملاحظات<input id="in" value="${esc(r0.notes || '')}" placeholder="ملاحظات"></label>
-    <div class="ams-row" style="gap:8px;margin-top:8px"><button class="ams-btn" id="iok">حفظ</button><button class="ams-btn ghost" data-close="1">إلغاء</button></div>`);
+    ${r0.is_custom ? `<label>اسم الصنف<input id="ix" value="${esc(r0.custom_name || '')}"></label><label>النوع<select id="icat">${CAT_AR.map((k) => `<option ${itemCat(r0) === k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>` : ''}
+    <div class="ams-form2"><label>الكمية<input id="iq" type="number" min="0" value="${r0.qty ?? ''}"></label><label>الوحدة<input id="iu" value="${esc(r0.unit || '')}" placeholder="عدد / علبة / أمبول"></label></div>
+    <div class="ams-form2"><label>تاريخ الصلاحية<input id="ie" type="date" value="${r0.expiry || ''}"></label><label>تاريخ آخر جرد<input id="ick" type="date" value="${r0.checked_on || today()}"></label></div>
+    <label>ملاحظات<input id="in" value="${esc(r0.notes || '')}"></label>
+    <div class="ams-row" style="gap:8px;margin-top:8px"><button class="ams-btn" id="iok">حفظ</button><button class="ams-btn ghost" data-close="1">إلغاء</button></div>
+    ${r0.is_custom ? '<button class="ams-btn red" id="idel" style="margin-top:8px">حذف الصنف المضاف</button>' : ''}`);
   m.querySelector('#iok').onclick = async () => {
-    const upd = { state: m.querySelector('#is').value, qty: m.querySelector('#iq').value === '' ? null : Number(m.querySelector('#iq').value), expiry: m.querySelector('#ie').value || null, notes: m.querySelector('#in').value.trim() || null, updated_at: new Date().toISOString() };
+    const upd = { state: m.querySelector('#is').value, qty: m.querySelector('#iq').value === '' ? null : Number(m.querySelector('#iq').value), unit: m.querySelector('#iu').value.trim() || null, expiry: m.querySelector('#ie').value || null, checked_on: m.querySelector('#ick').value || null, notes: m.querySelector('#in').value.trim() || null, updated_at: new Date().toISOString() };
+    if (r0.is_custom) { upd.custom_name = m.querySelector('#ix').value.trim() || r0.custom_name; upd.cat = m.querySelector('#icat').value; }
     const { error } = await sb.from('vehicle_items').update(upd).eq('id', viId);
     if (error) return toast('تعذر الحفظ: ' + error.message);
     m.remove(); toast('تم الحفظ'); await loadAll(); render();
+  };
+  if (r0.is_custom) m.querySelector('#idel').onclick = async () => {
+    const b = m.querySelector('#idel');
+    if (b.dataset.c !== '1') { b.dataset.c = '1'; b.textContent = 'متأكد؟ اضغط تاني للحذف'; return; }
+    const { error } = await sb.from('vehicle_items').delete().eq('id', viId);
+    if (error) return toast('تعذر الحذف: ' + error.message);
+    m.remove(); toast('تم حذف الصنف'); await loadAll(); render();
+  };
+}
+
+function addItemModal(veh) {
+  const m = modal(`<h3>إضافة صنف - ${esc(veh.name)}</h3>
+    <label>اسم الصنف<input id="an" placeholder="مثال: أمبول أتروبين"></label>
+    <div class="ams-form2"><label>الكمية<input id="aq" type="number" min="0" value="1"></label><label>الوحدة<input id="au" placeholder="عدد / علبة / أمبول"></label></div>
+    <label>النوع<select id="ac">${CAT_AR.map((k) => `<option ${k === 'مستهلك' ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+    <label>تاريخ الصلاحية (اختياري)<input id="ae" type="date"></label>
+    <p class="muted">الصنف المضاف يخص هذه السيارة لوحدها، ومش بيغيّر كتالوج الأصناف.</p>
+    <div class="ams-row" style="gap:8px"><button class="ams-btn" id="aok">إضافة</button><button class="ams-btn ghost" data-close="1">إلغاء</button></div>`);
+  m.querySelector('#aok').onclick = async () => {
+    const name = m.querySelector('#an').value.trim(); if (!name) return toast('اكتب اسم الصنف');
+    const cat = m.querySelector('#ac').value;
+    const { error } = await sb.from('vehicle_items').insert({ vehicle_id: veh.id, catalog_id: null, is_custom: true, custom_name: name, cat, unit: m.querySelector('#au').value.trim() || null, qty: m.querySelector('#aq').value === '' ? null : Number(m.querySelector('#aq').value), expiry: m.querySelector('#ae').value || null, state: cat === 'جهاز' ? 'يعمل' : 'موجود', checked_on: today() });
+    if (error) return toast('تعذر الإضافة: ' + error.message);
+    m.remove(); toast('تمت الإضافة'); await loadAll(); render();
   };
 }
 
@@ -326,27 +396,88 @@ function faultsV(v) {
    const still = S.faults.some((a) => a.vehicle_id === f.vehicle_id && a.id !== f.id && a.status !== 'resolved' && a.severity === 'major');
    await sb.from('vehicles').update({ status: still ? 'NOT READY' : m.querySelector('#rs').value, updated_at: new Date().toISOString() }).eq('id', f.vehicle_id); m.remove(); toast('تم إغلاق العطل'); await loadAll(); render(); }; });
 }
-function compute(ans, secs) { let nr = 0, mt = 0, pd = 0, w = 0, issues = 0; const why = [];
- for (const s of secs) for (const i of s.items) { const a = ans[i.n] || 'سليم'; if (a === 'سليم') continue; issues++; why.push(`${i.n}: ${a}`);
-  if (i.c && ['تالف', 'منتهي الصلاحية', 'غير متوفر'].includes(a)) nr = 1; else if (i.c && a === 'يحتاج صيانة') mt = 1; else if (a === 'ناقص' || a === 'غير متوفر') pd = 1; else w = 1; }
- return { status: nr ? 'NOT READY' : mt ? 'UNDER MAINTENANCE' : pd ? 'PENDING' : w ? 'WARNING' : 'READY', issues, why }; }
-function inspectV(v) {
- const r = S.me.role; let kind, secIds; if (r === 'gm') { kind = S.kindSel || 'maintenance'; secIds = { nursing: ['meds', 'supplies', 'interior'], medical: ['devices', 'meds'], maintenance: ['tech'], movement: ['tech'] }[kind]; } else { [kind, secIds] = KIND[r]; }
- const secs = SECTIONS.filter((s) => secIds.includes(s.id));
- let vs = S.vehicles.filter((x) => x.site_id); if (['nurse', 'doctor'].includes(r)) vs = vs.filter((x) => x.site_id === S.me.site_id);
- if (['nurse', 'doctor'].includes(r) && !S.me.site_id) { v.innerHTML = '<h2 class="ams-h">الفحص</h2><div class="ams-card">لم يتم تعيينك على بريمة بعد. تواصل مع مديرك.</div>'; return; }
- const ans = S.ans || (S.ans = {});
- v.innerHTML = `<h2 class="ams-h">فحص ${KIND_AR[kind]}</h2>${r === 'gm' ? `<label class="ams-mv">نوع الفحص<select id="kd">${Object.entries(KIND_AR).map(([k, t]) => `<option value="${k}" ${k === kind ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}
- <label class="ams-mv">السيارة${['nurse', 'doctor'].includes(r) ? ' (سيارات بريمتك فقط)' : ''}<select id="iv"><option value="">اختر السيارة</option>${vs.map((x) => `<option value="${x.id}" ${S.ivSel === x.id ? 'selected' : ''}>${esc(x.name)} - ${esc(siteName(x.site_id))}${x.plate ? ' - ' + esc(x.plate) : ''}</option>`).join('')}</select></label>
- <div id="ck">${S.ivSel ? secs.map((s) => `<div class="ams-card"><h3>${s.i} ${s.t}</h3>${s.items.map((i) => `<div class="ams-item"><span>${esc(i.n)}${i.c ? '<em>*</em>' : ''}</span><select data-i="${esc(i.n)}" class="${(ans[i.n] || 'سليم') === 'سليم' ? 'okc' : 'badc'}">${STATES.map((o) => `<option ${((ans[i.n] || 'سليم') === o) ? 'selected' : ''}>${o}</option>`).join('')}</select></div>`).join('')}</div>`).join('') + `<div class="ams-card ams-result" id="rs"></div><label class="ams-mv" style="max-width:none">ملاحظات<textarea id="nt" rows="2"></textarea></label><button class="ams-btn big" id="sub">حفظ الفحص</button>` : ''}</div>`;
- const upd = () => { const c = compute(ans, secs); const rs = $('#rs'); if (rs) rs.innerHTML = `<h3>النتيجة المتوقعة: ${badge(c.status)}</h3>${c.why.length ? `<ul>${c.why.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : '<p class="muted">كل البنود سليمة</p>'}`; }; upd();
- if ($('#kd')) $('#kd').onchange = (e) => { S.kindSel = e.target.value; S.ans = {}; inspectV(v); };
- $('#iv').onchange = (e) => { S.ivSel = e.target.value; S.ans = {}; inspectV(v); };
- v.querySelectorAll('[data-i]').forEach((s) => s.onchange = () => { ans[s.dataset.i] = s.value; s.className = s.value === 'سليم' ? 'okc' : 'badc'; upd(); });
- if ($('#sub')) $('#sub').onclick = async () => { const c = compute(ans, secs); $('#sub').disabled = true;
-  const { error } = await sb.from('inspections').insert({ vehicle_id: S.ivSel, kind, items: ans, result: c.status, notes: ($('#nt').value || '') }); if (error) { $('#sub').disabled = false; return toast('تعذر الحفظ: ' + error.message); }
-  S.ans = {}; S.ivSel = ''; toast('تم حفظ الفحص'); await loadAll(); S.page = 'vehicles'; render(); };
+function inspCalc(ans, shortages) {
+  const why = []; let crit = 0, warn = 0;
+  INSP7.forEach((i) => { if (i.jard) return; if (ans[i.id] === 'لا') { why.push(i.t); if (i.crit) crit++; else warn++; } });
+  if (shortages > 0) { why.push('نواقص في الجرد: ' + shortages + ' صنف'); crit++; }
+  return { status: crit ? 'PENDING' : warn ? 'WARNING' : 'READY', why };
 }
+
+async function inspectV(v) {
+  const r = S.me.role;
+  let vs = S.vehicles.filter((x) => x.site_id);
+  if (['nurse', 'doctor'].includes(r)) vs = vs.filter((x) => x.site_id === S.me.site_id);
+  if (['nurse', 'doctor'].includes(r) && !S.me.site_id) { v.innerHTML = '<h2 class="ams-h">الفحص</h2><div class="ams-card">لم يتم تعيينك على بريمة بعد. تواصل مع مديرك.</div>'; return; }
+  const ans = S.ans || (S.ans = {});
+  const x = vs.find((a) => a.id === S.ivSel);
+  v.innerHTML = `<h2 class="ams-h">فحص التسليم والتسلّم</h2>
+    <label class="ams-mv">السيارة${['nurse', 'doctor'].includes(r) ? ' (سيارات بريمتك فقط)' : ''}<select id="iv"><option value="">اختر السيارة</option>${vs.map((a) => `<option value="${a.id}" ${S.ivSel === a.id ? 'selected' : ''}>${esc(a.name)} - ${esc(siteName(a.site_id))}</option>`).join('')}</select></label>
+    <div id="ck">${x ? '<div class="ams-card muted">جاري تحميل العهدة...</div>' : '<div class="ams-card muted">اختر السيارة عشان تبدأ الفحص.</div>'}</div>`;
+  $('#iv').onchange = (e) => { S.ivSel = e.target.value; S.ans = {}; S.jopen = 0; inspectV(v); };
+  if (!x) return;
+  const rows = await loadVi(x.id);
+  const ck = v.querySelector('#ck'); if (!ck) return;
+  const shorts = () => S.vi.filter((q) => !isOk(q.state)).length;
+  const jRow = (q) => {
+    const o = stOpts(q);
+    return `<div class="ams-jrow" data-jr="${q.id}"><span class="jn">${q.is_custom ? '<span class="ams-cust">مضاف</span> ' : ''}${esc(itemName(q))}${q.qty != null ? ` <span class="ams-code">×${q.qty}</span>` : ''}</span>
+      <span class="yn"><button data-js="${q.id}" data-v="${o[0]}" class="${isOk(q.state) ? 'ony' : ''}">${o[0]}</button><button data-js="${q.id}" data-v="${o[1]}" class="${isOk(q.state) ? '' : 'onn'}">${o[1]}</button></span>
+      <input type="date" data-je="${q.id}" value="${q.expiry || ''}" aria-label="تاريخ الصلاحية"></div>`;
+  };
+  ck.innerHTML = `<div class="ams-card"><h3>بنود النموذج</h3>
+      ${INSP7.map((i) => {
+        if (i.jard) return `<div class="ams-item"><span>${esc(i.t)}<em>*</em></span><span class="yn" id="jans"></span></div>`;
+        const a = ans[i.id] || 'نعم';
+        return `<div class="ams-item"><span>${esc(i.t)}${i.crit ? '<em>*</em>' : ''}</span><span class="yn"><button data-y="${i.id}" class="${a === 'نعم' ? 'ony' : ''}">نعم</button><button data-n="${i.id}" class="${a === 'لا' ? 'onn' : ''}">لا</button></span></div>`;
+      }).join('')}</div>
+    <div class="ams-card"><div class="ams-row"><h3>الجرد <span id="jcnt"></span></h3><button class="ams-btn sm ghost" id="jtog">${S.jopen ? 'إغلاق الجرد' : 'فتح الجرد'}</button></div>
+      <p class="muted" id="jshort"></p>
+      ${S.jopen ? `<div class="ams-jlist">${S.vi.map(jRow).join('')}</div>` : ''}</div>
+    <div class="ams-card ams-result" id="rs"></div>
+    <label class="ams-mv" style="max-width:none">ملاحظات<textarea id="nt" rows="2"></textarea></label>
+    <button class="ams-btn big" id="sub">حفظ الفحص</button>`;
+  const counts = () => {
+    const sh = shorts();
+    ck.querySelector('#jcnt').textContent = `(${S.vi.length - sh} من ${S.vi.length})`;
+    ck.querySelector('#jshort').textContent = sh ? 'النواقص: ' + S.vi.filter((q) => !isOk(q.state)).map((q) => itemName(q)).slice(0, 10).join('، ') : 'مفيش نواقص';
+    ck.querySelector('#jans').innerHTML = stateBadge(sh ? 'غير موجود' : 'موجود');
+    const c = inspCalc(ans, sh);
+    ck.querySelector('#rs').innerHTML = `<h3>النتيجة المتوقعة: ${badge(c.status)}</h3>${c.why.length ? `<ul>${c.why.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : '<p class="muted">كل البنود نعم</p>'}`;
+  };
+  counts();
+  ck.querySelectorAll('[data-y]').forEach((b) => b.onclick = () => { ans[b.dataset.y] = 'نعم'; const row = b.closest('.yn'); row.querySelectorAll('button').forEach((x2) => x2.className = x2.dataset.y ? 'ony' : ''); counts(); });
+  ck.querySelectorAll('[data-n]').forEach((b) => b.onclick = () => { ans[b.dataset.n] = 'لا'; const row = b.closest('.yn'); row.querySelectorAll('button').forEach((x2) => x2.className = x2.dataset.n ? 'onn' : ''); counts(); });
+  ck.querySelector('#jtog').onclick = () => { S.jopen = S.jopen ? 0 : 1; inspectV(v); };
+  ck.querySelectorAll('[data-js]').forEach((b) => b.onclick = async () => {
+    const id = b.dataset.js, val = b.dataset.v;
+    const row = S.vi.find((q) => q.id === id); if (!row) return;
+    const { error } = await sb.from('vehicle_items').update({ state: val, checked_on: today(), updated_at: new Date().toISOString() }).eq('id', id);
+    if (error) return toast('تعذر الحفظ: ' + error.message);
+    row.state = val; row.checked_on = today();
+    const jr = ck.querySelector(`[data-jr="${id}"]`);
+    jr.querySelectorAll('[data-js]').forEach((bb) => { bb.className = bb.dataset.v === val ? (isOk(val) ? 'ony' : 'onn') : ''; });
+    counts();
+  });
+  ck.querySelectorAll('[data-je]').forEach((inp) => inp.onchange = async () => {
+    const id = inp.dataset.je, val = inp.value || null;
+    const row = S.vi.find((q) => q.id === id); if (!row) return;
+    const { error } = await sb.from('vehicle_items').update({ expiry: val, checked_on: today(), updated_at: new Date().toISOString() }).eq('id', id);
+    if (error) return toast('تعذر حفظ الصلاحية: ' + error.message);
+    row.expiry = val; row.checked_on = today(); toast('تم حفظ تاريخ الصلاحية');
+  });
+  ck.querySelector('#sub').onclick = async () => {
+    const sh = shorts(); const c = inspCalc(ans, sh);
+    const btn = ck.querySelector('#sub'); btn.disabled = true;
+    const itemsAns = {};
+    INSP7.forEach((i) => { itemsAns[i.id] = i.jard ? (sh ? 'لا' : 'نعم') : (ans[i.id] || 'نعم'); });
+    const snap = S.vi.map((q) => ({ name: itemName(q), state: q.state, qty: q.qty, expiry: q.expiry }));
+    const notes = (ck.querySelector('#nt').value || '').trim();
+    const { error } = await sb.from('inspections').insert({ vehicle_id: x.id, kind: 'handover', items: itemsAns, result: c.status, notes: notes + (sh ? (notes ? ' | ' : '') + 'نواقص: ' + sh + ' صنف' : ''), jard: snap });
+    if (error) { btn.disabled = false; return toast('تعذر الحفظ: ' + error.message); }
+    S.ans = {}; S.ivSel = ''; S.jopen = 0; toast('تم حفظ الفحص'); await loadAll(); S.page = 'vehicles'; render();
+  };
+}
+
 const emptyCard = (t, sub, act) => `<div class="ams-card empty-card"><div class="eic">🔍</div><b>${t}</b><p class="muted">${sub}</p>${act || ''}</div>`;
 function editStaff(p, after) {
  const pv = privOf(p.id); const canRole = ['gm', 'ceo'].includes(S.me.role);
