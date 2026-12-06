@@ -339,3 +339,9 @@ body:has(.ams-login) .ams-foot b{color:#f5c451}
   .ams-tabs::-webkit-scrollbar{display:none}
   .ams-tabs button{flex:0 0 auto;min-width:70px}
 }
+
+/* ---- empty states ---- */
+.empty-card{text-align:center;padding:26px 18px}
+.empty-card .eic{font-size:26px;margin-bottom:8px;line-height:1}
+.empty-card b{display:block;font-size:15px;color:#0b2c66;margin-bottom:5px}
+.empty-card .muted{margin:0 auto 12px;max-width:360px}
