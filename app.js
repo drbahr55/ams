@@ -16,9 +16,10 @@ const KIND = { nurse: ['nursing', ['meds', 'supplies', 'interior']], doctor: ['m
 const KIND_AR = { nursing: 'تمريض', medical: 'طبي', maintenance: 'صيانة', movement: 'حركة' };
 const MANAGES = { nursing: ['nurse'], doctors: ['doctor'], movement: ['driver'], gm: ['nurse', 'doctor', 'driver'] };
 const EDIT_V = ['gm', 'ceo', 'maint', 'movement'], FAULT_ROLES = ['gm', 'maint', 'movement', 'doctors', 'nursing', 'nurse', 'doctor', 'driver'];
-const S = { page: 'dash', me: null, sites: [], vehicles: [], faults: [], insp: [], staff: [], cases: [], vid: null, f: { q: '', site: '', st: '' }, siteSel: '', caseQ: '', caseFilter: 'all', caseYear: null };
+const S = { page: 'dash', me: null, sites: [], vehicles: [], faults: [], insp: [], staff: [], priv: {}, cases: [], vid: null, f: { q: '', site: '', st: '' }, siteSel: '', caseQ: '', caseFilter: 'all', caseYear: null };
 const $ = (s) => document.querySelector(s), esc = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const badge = (s) => `<span class="ams-badge ams-${ST[s]?.[1]}">${ST[s]?.[0] ?? s}</span>`;
+const privOf = (id) => (S.priv || {})[id] || {};
 const siteName = (id) => S.sites.find((s) => s.id === id)?.name ?? 'بدون موقع';
 const fmt = (d) => new Date(d).toLocaleDateString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric' });
 function toast(m) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = m; document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }
@@ -32,6 +33,7 @@ async function loadAll() {
  if (['gm', 'ceo', 'doctors', 'nursing', 'nurse', 'doctor'].includes(S.me.role)) { const c = await sb.from('cases').select('*').order('created_at', { ascending: false }).limit(1000); S.cases = c.data || []; } else { S.cases = []; }
  if (['gm', 'ceo'].includes(S.me.role)) { const p = await sb.from('profiles').select('*').order('username'); S.staff = (p.data || []).sort((a, b) => a.username.localeCompare(b.username, 'en', { numeric: true })); }
  else if ((MANAGES[S.me.role] || []).length) { const p = await sb.from('profiles').select('*').in('role', MANAGES[S.me.role]).order('username'); S.staff = (p.data || []).sort((a, b) => a.username.localeCompare(b.username, 'en', { numeric: true })); }
+ if (['gm', 'ceo'].includes(S.me.role) || (MANAGES[S.me.role] || []).length) { const pv = await sb.from('staff_private').select('*'); S.priv = {}; (pv.data || []).forEach((r) => { S.priv[r.profile_id] = r; }); } else { S.priv = {}; }
 }
 async function boot() {
  const { data } = await sb.auth.getSession();
@@ -217,15 +219,40 @@ function inspectV(v) {
   const { error } = await sb.from('inspections').insert({ vehicle_id: S.ivSel, kind, items: ans, result: c.status, notes: ($('#nt').value || '') }); if (error) { $('#sub').disabled = false; return toast('تعذر الحفظ: ' + error.message); }
   S.ans = {}; S.ivSel = ''; toast('تم حفظ الفحص'); await loadAll(); S.page = 'vehicles'; render(); };
 }
+const emptyCard = (t, sub, act) => `<div class="ams-card empty-card"><div class="eic">🔍</div><b>${t}</b><p class="muted">${sub}</p>${act || ''}</div>`;
+function editStaff(p, after) {
+ const pv = privOf(p.id); const canRole = ['gm', 'ceo'].includes(S.me.role);
+ const m = modal(`<h3>تعديل بيانات ${esc(p.full_name || p.username)}</h3><div class="ams-form2">
+  <label>الاسم<input id="ef" value="${esc(p.full_name || '')}"></label>
+  <label>رقم الهاتف<input id="ep" value="${esc(pv.phone || '')}" inputmode="tel" placeholder="01xxxxxxxxx"></label>
+  <label>الرقم القومي<input id="ei" value="${esc(pv.national_id || '')}" inputmode="numeric" placeholder="14 رقم"></label>
+  ${canRole ? `<label>الوظيفة<select id="er">${['nurse', 'doctor', 'driver'].map((r) => `<option value="${r}" ${p.role === r ? 'selected' : ''}>${ROLE[r]}</option>`).join('')}</select></label>` : ''}
+  <label>الريج<select id="es"><option value="">بدون ريج</option>${S.sites.map((x) => `<option value="${x.id}" ${p.site_id === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+ </div><p class="muted">رقم الهاتف والرقم القومي بيشوفهم المدير العام ومدير عام الشركة ومدير قسم الموظف بس.</p>
+ <div class="ams-row" style="margin-top:12px"><button class="ams-btn" id="eok">حفظ</button><button class="ams-btn ghost" data-close="1">إلغاء</button></div>`);
+ m.querySelector('#eok').onclick = async () => {
+  const name = m.querySelector('#ef').value.trim(); if (!name) return toast('اكتب الاسم');
+  const b = m.querySelector('#eok'); b.disabled = true;
+  const up = { full_name: name, site_id: m.querySelector('#es').value || null }; if (canRole) up.role = m.querySelector('#er').value;
+  const { error } = await sb.from('profiles').update(up).eq('id', p.id);
+  if (error) { b.disabled = false; return toast('تعذر الحفظ: ' + error.message); }
+  const { error: e2 } = await sb.from('staff_private').upsert({ profile_id: p.id, phone: m.querySelector('#ep').value.trim() || null, national_id: m.querySelector('#ei').value.trim() || null, updated_at: new Date().toISOString() });
+  if (e2) { b.disabled = false; return toast('تعذر حفظ الهاتف والرقم القومي: ' + e2.message); }
+  m.remove(); toast('تم الحفظ'); await loadAll(); after();
+ };
+}
+const staffLine = (p) => `<p class="muted">📞 ${esc(privOf(p.id).phone || 'غير مسجل')} · 🆔 ${esc(privOf(p.id).national_id || 'غير مسجل')}</p>`;
+
 function teamV(v) {
  const all = S.staff || [];
  const isMgr = (p) => ['gm', 'ceo', 'doctors', 'nursing', 'maint', 'movement'].includes(p.role);
  const cur = S.teamTab || 'all', q = (S.teamQ || '').toLowerCase();
  const cnt = (r) => all.filter((p) => p.role === r).length;
  const canEdit = ['gm', 'ceo'].includes(S.me.role);
+ const hay = (p) => ((p.full_name || '') + ' ' + (p.username || '') + ' ' + (privOf(p.id).phone || '') + ' ' + (privOf(p.id).national_id || '')).toLowerCase();
  const list = all.filter((p) => {
   if (cur === 'mgr') { if (!isMgr(p)) return false; } else if (cur !== 'all' && p.role !== cur) return false;
-  return !q || ((p.full_name || '') + ' ' + (p.username || '')).toLowerCase().includes(q);
+  return !q || hay(p).includes(q);
  }).sort((a, b) => String(a.full_name || '').localeCompare(String(b.full_name || ''), 'ar'));
  const tabs = [['all', 'الكل'], ['doctor', 'الأطباء'], ['nurse', 'التمريض'], ['driver', 'السائقين'], ['mgr', 'الإدارة']];
  v.innerHTML = `<h2 class="ams-h">الموظفون (${all.length})</h2>
@@ -236,41 +263,53 @@ function teamV(v) {
   <div class="team-chip">🗂️ الإدارة <b>${all.filter(isMgr).length}</b></div>
  </div>
  <div class="team-tabs">${tabs.map(([k, t]) => `<button data-t="${k}" class="${cur === k ? 'on' : ''}">${t}</button>`).join('')}</div>
- <div class="ams-filters" style="grid-template-columns:1fr"><input id="tq" placeholder="بحث بالاسم أو الرقم الوظيفي" value="${esc(S.teamQ || '')}"></div>
+ <div class="ams-filters" style="grid-template-columns:1fr"><input id="tq" placeholder="بحث بالاسم أو الرقم الوظيفي أو الهاتف أو الرقم القومي" value="${esc(S.teamQ || '')}"></div>
  ${canEdit ? `<div class="ams-card"><h3>إضافة مستخدم جديد</h3><div class="ams-form2">
    <label>الوظيفة<select id="nr"><option value="doctor">طبيب</option><option value="nurse">ممرض</option><option value="driver">سائق</option></select></label>
    <label>الاسم<input id="nn" placeholder="اسم الموظف"></label>
    <label>الرقم الوظيفي<input id="ne" placeholder="مثال: 1001"></label>
+   <label>رقم الهاتف<input id="np" inputmode="tel" placeholder="01xxxxxxxxx"></label>
+   <label>الرقم القومي<input id="ni" inputmode="numeric" placeholder="14 رقم"></label>
    <label>الريج<select id="ns"><option value="">بدون ريج</option>${S.sites.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></label>
    <button class="ams-btn" id="na">إنشاء الحساب</button></div>
-   <p class="muted">الرقم الوظيفي وكلمة المرور يظهران مرة واحدة بعد الإنشاء، سلمهما للموظف.</p></div>` : ''}
+   <p class="muted">الاسم والرقم الوظيفي والهاتف والرقم القومي بيتسجلوا مع بعض. الرقم الوظيفي وكلمة المرور يظهران مرة واحدة بعد الإنشاء، سلمهما للموظف.</p></div>` : ''}
  <div class="ams-cards">${list.map((p) => `<div class="ams-card"><div class="ams-row"><b>${esc(p.full_name || p.username)}</b><span class="ams-badge ams-pend">${ROLE[p.role] || p.role}</span></div>
    <p class="muted">الرقم الوظيفي (للدخول): <span class="ams-code">${esc(p.username || '')}</span></p>
+   ${staffLine(p)}
    <p class="muted">📍 ${esc(p.site_id ? siteName(p.site_id) : 'بدون ريج')}${crewOf(p) ? ' · 🚑 ' + esc(crewOf(p)) : ''}</p>
-   ${canEdit && !isMgr(p) ? `<div class="ams-row" style="margin-top:6px;flex-wrap:wrap;gap:8px"><select data-pa="${p.id}" style="max-width:190px;font:inherit;padding:8px;border:1px solid #c8d5ea;border-radius:10px"><option value="">بدون ريج</option>${S.sites.map((s) => `<option value="${s.id}" ${p.site_id === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select><select data-pr="${p.id}" style="max-width:150px;font:inherit;padding:8px;border:1px solid #c8d5ea;border-radius:10px"><option value="nurse" ${p.role === 'nurse' ? 'selected' : ''}>ممرض</option><option value="doctor" ${p.role === 'doctor' ? 'selected' : ''}>طبيب</option><option value="driver" ${p.role === 'driver' ? 'selected' : ''}>سائق</option></select><button class="ams-btn sm ghost" data-rp="${p.id}">كلمة مرور جديدة</button></div>` : ''}
- </div>`).join('') || '<div class="ams-card muted">لا يوجد أحد في هذا القسم</div>'}</div>`;
+   ${canEdit && !isMgr(p) ? `<div class="ams-row" style="margin-top:6px;flex-wrap:wrap;gap:8px"><select data-pa="${p.id}" style="max-width:170px;font:inherit;padding:8px;border:1px solid #c8d5ea;border-radius:10px"><option value="">بدون ريج</option>${S.sites.map((s) => `<option value="${s.id}" ${p.site_id === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select><select data-pr="${p.id}" style="max-width:130px;font:inherit;padding:8px;border:1px solid #c8d5ea;border-radius:10px"><option value="nurse" ${p.role === 'nurse' ? 'selected' : ''}>ممرض</option><option value="doctor" ${p.role === 'doctor' ? 'selected' : ''}>طبيب</option><option value="driver" ${p.role === 'driver' ? 'selected' : ''}>سائق</option></select><button class="ams-btn sm ghost" data-ed="${p.id}">تعديل البيانات</button><button class="ams-btn sm ghost" data-rp="${p.id}">كلمة مرور جديدة</button></div>` : ''}
+ </div>`).join('') || (q ? emptyCard('مفيش نتائج للبحث', 'جرّب اسم تاني أو رقم وظيفي أو رقم هاتف.', '<button class="ams-btn sm ghost" id="tclear">مسح البحث</button>') : emptyCard('مفيش حد في القسم ده', 'اختار قسم تاني من فوق، أو ضيف موظف جديد من الخانة اللي فوق.'))}</div>`;
  v.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { S.teamTab = b.dataset.t; teamV(v); });
  $('#tq').oninput = (e) => { S.teamQ = e.target.value; const p = e.target.selectionStart; teamV(v); const n = $('#tq'); n.focus(); n.setSelectionRange(p, p); };
+ if ($('#tclear')) $('#tclear').onclick = () => { S.teamQ = ''; teamV(v); };
  v.querySelectorAll('[data-pa]').forEach((s) => s.onchange = async () => { const { error } = await sb.from('profiles').update({ site_id: s.value || null }).eq('id', s.dataset.pa); if (error) return toast(error.message); toast('تم تحديث الريج'); await loadAll(); teamV(v); });
  v.querySelectorAll('[data-pr]').forEach((s) => s.onchange = async () => { const { error } = await sb.from('profiles').update({ role: s.value }).eq('id', s.dataset.pr); if (error) return toast('تعذر تغيير الوظيفة: ' + error.message); toast('تم تغيير الوظيفة'); await loadAll(); teamV(v); });
+ v.querySelectorAll('[data-ed]').forEach((b) => b.onclick = () => editStaff(all.find((x) => x.id === b.dataset.ed), () => teamV(v)));
  const call = async (body) => { const { data: { session } } = await sb.auth.getSession(); const r = await fetch(URL_ + '/functions/v1/manage-staff', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify(body) }); const j = await r.json(); if (!r.ok) throw new Error(j.error || 'خطأ'); return j; };
  const show = (j) => modal(`<h3>تم إنشاء الحساب</h3><p>الرقم الوظيفي (اسم الدخول):</p><div class="pw">${esc(j.username)}</div><p>كلمة المرور (تظهر مرة واحدة):</p><div class="pw">${esc(j.password)}</div><p class="muted">سلمهما للموظف الآن.</p><button class="ams-btn" data-close="1">تم</button>`);
- if ($('#na')) $('#na').onclick = async () => { const n = $('#nn').value.trim(), emp = ($('#ne').value || '').trim(); if (!n) return toast('اكتب الاسم'); if (!emp) return toast('اكتب الرقم الوظيفي'); $('#na').disabled = true; try { show(await call({ action: 'create', role: $('#nr').value, full_name: n, site_id: $('#ns').value || null, username: emp })); await loadAll(); teamV(v); } catch (e) { toast(e.message); $('#na').disabled = false; } };
+ if ($('#na')) $('#na').onclick = async () => { const n = $('#nn').value.trim(), emp = ($('#ne').value || '').trim(); if (!n) return toast('اكتب الاسم'); if (!emp) return toast('اكتب الرقم الوظيفي'); $('#na').disabled = true; try { show(await call({ action: 'create', role: $('#nr').value, full_name: n, site_id: $('#ns').value || null, username: emp, phone: $('#np').value.trim(), national_id: $('#ni').value.trim() })); await loadAll(); teamV(v); } catch (e) { toast(e.message); $('#na').disabled = false; } };
  v.querySelectorAll('[data-rp]').forEach((b) => b.onclick = async () => { if (!confirm('إعادة تعيين كلمة المرور؟')) return; try { show(await call({ action: 'reset_password', user_id: b.dataset.rp })); } catch (e) { toast(e.message); } });
 }
 
 function staffV(v) {
  const roles = MANAGES[S.me.role]; const f = S.siteSel; const mine = S.staff.filter((p) => roles.includes(p.role));
- v.innerHTML = `<h2 class="ams-h">الفريق (${mine.length})</h2><div class="ams-card"><h3>إضافة فرد جديد</h3><div class="ams-form2">${roles.length > 1 ? `<label>الوظيفة<select id="nr">${roles.map((r) => `<option value="${r}">${ROLE[r]}</option>`).join('')}</select></label>` : ''}<label>الاسم<input id="nn" placeholder="اسم الفرد"></label><label>الرقم الوظيفي<input id="ne" placeholder="مثال: 1001"></label><label>الريج<select id="ns"><option value="">بدون ريج</option>${S.sites.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></label><button class="ams-btn" id="na">إنشاء حساب</button></div><p class="muted">الرقم الوظيفي وكلمة المرور تظهران مرة واحدة بعد الإنشاء، سلمهما للفرد.</p></div>
- <div class="ams-filters" style="grid-template-columns:1fr"><select id="fl"><option value="">كل الريجات</option>${S.sites.map((s) => `<option value="${s.id}" ${f === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>
- ${mine.filter((p) => !f || p.site_id === f).map((p) => `<div class="ams-card"><div class="ams-row"><b>${esc(p.full_name)} <span class="ams-code">${esc(p.username)}</span></b><span class="muted">${ROLE[p.role]}</span></div><div class="ams-row" style="margin-top:8px"><select data-pa="${p.id}" style="max-width:220px;font:inherit;padding:8px;border:1px solid #c8d5ea;border-radius:10px"><option value="">بدون ريج</option>${S.sites.map((s) => `<option value="${s.id}" ${p.site_id === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select><button class="ams-btn sm ghost" data-rp="${p.id}">إعادة تعيين كلمة المرور</button></div></div>`).join('') || '<div class="ams-card muted">لا يوجد أفراد بعد</div>'}`;
+ const q = (S.staffQ || '').toLowerCase();
+ const hay = (p) => ((p.full_name || '') + ' ' + (p.username || '') + ' ' + (privOf(p.id).phone || '') + ' ' + (privOf(p.id).national_id || '')).toLowerCase();
+ const list = mine.filter((p) => (!f || p.site_id === f) && (!q || hay(p).includes(q)));
+ v.innerHTML = `<h2 class="ams-h">الفريق (${mine.length})</h2><div class="ams-card"><h3>إضافة فرد جديد</h3><div class="ams-form2">${roles.length > 1 ? `<label>الوظيفة<select id="nr">${roles.map((r) => `<option value="${r}">${ROLE[r]}</option>`).join('')}</select></label>` : ''}<label>الاسم<input id="nn" placeholder="اسم الفرد"></label><label>الرقم الوظيفي<input id="ne" placeholder="مثال: 1001"></label><label>رقم الهاتف<input id="np" inputmode="tel" placeholder="01xxxxxxxxx"></label><label>الرقم القومي<input id="ni" inputmode="numeric" placeholder="14 رقم"></label><label>الريج<select id="ns"><option value="">بدون ريج</option>${S.sites.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></label><button class="ams-btn" id="na">إنشاء حساب</button></div><p class="muted">الاسم والرقم الوظيفي والهاتف والرقم القومي بيتسجلوا مع بعض. الرقم الوظيفي وكلمة المرور تظهران مرة واحدة بعد الإنشاء، سلمهما للفرد.</p></div>
+ <div class="ams-filters" style="grid-template-columns:1fr 1fr"><select id="fl"><option value="">كل الريجات</option>${S.sites.map((s) => `<option value="${s.id}" ${f === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select><input id="sq" placeholder="بحث بالاسم أو الهاتف أو الرقم القومي" value="${esc(S.staffQ || '')}"></div>
+ <div class="ams-cards">${list.map((p) => `<div class="ams-card"><div class="ams-row"><b>${esc(p.full_name)} <span class="ams-code">${esc(p.username)}</span></b><span class="muted">${ROLE[p.role]}</span></div>${staffLine(p)}<p class="muted">📍 ${esc(p.site_id ? siteName(p.site_id) : 'بدون ريج')}</p><div class="ams-row" style="margin-top:8px;flex-wrap:wrap;gap:8px"><select data-pa="${p.id}" style="max-width:200px;font:inherit;padding:8px;border:1px solid #c8d5ea;border-radius:10px"><option value="">بدون ريج</option>${S.sites.map((s) => `<option value="${s.id}" ${p.site_id === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select><button class="ams-btn sm ghost" data-ed="${p.id}">تعديل البيانات</button><button class="ams-btn sm ghost" data-rp="${p.id}">إعادة تعيين كلمة المرور</button></div></div>`).join('') || (q ? emptyCard('مفيش نتائج للبحث', 'جرّب اسم تاني أو رقم هاتف أو رقم قومي.', '<button class="ams-btn sm ghost" id="sclear">مسح البحث</button>') : emptyCard('مفيش أفراد لسه', 'ضيف أول فرد من الخانة اللي فوق، واختار له ريج.'))}</div>`;
  $('#fl').onchange = (e) => { S.siteSel = e.target.value; staffV(v); };
+ $('#sq').oninput = (e) => { S.staffQ = e.target.value; const pos = e.target.selectionStart; staffV(v); const n = $('#sq'); n.focus(); n.setSelectionRange(pos, pos); };
+ if ($('#sclear')) $('#sclear').onclick = () => { S.staffQ = ''; staffV(v); };
  v.querySelectorAll('[data-pa]').forEach((s) => s.onchange = async () => { const { error } = await sb.from('profiles').update({ site_id: s.value || null }).eq('id', s.dataset.pa); if (error) return toast(error.message); toast('تم نقل الفرد'); await loadAll(); staffV(v); });
+ v.querySelectorAll('[data-ed]').forEach((b) => b.onclick = () => editStaff(mine.find((x) => x.id === b.dataset.ed), () => staffV(v)));
  const call = async (body) => { const { data: { session } } = await sb.auth.getSession(); const r = await fetch(URL_ + '/functions/v1/manage-staff', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify(body) }); const j = await r.json(); if (!r.ok) throw new Error(j.error || 'خطأ'); return j; };
  const show = (j) => modal(`<h3>تم بنجاح</h3><p>الرقم الوظيفي (اسم الدخول):</p><div class="pw">${esc(j.username)}</div><p>كلمة المرور (تظهر مرة واحدة):</p><div class="pw">${esc(j.password)}</div><p class="muted">سلمها للفرد الآن. لن تظهر مرة أخرى.</p><button class="ams-btn" data-close="1">تم</button>`);
- $('#na').onclick = async () => { const n = $('#nn').value.trim(), emp = ($('#ne').value || '').trim(); if (!n) return toast('اكتب الاسم'); if (!emp) return toast('اكتب الرقم الوظيفي'); $('#na').disabled = true; try { const j = await call({ action: 'create', role: $('#nr') ? $('#nr').value : roles[0], full_name: n, site_id: $('#ns').value || null, username: emp }); show(j); await loadAll(); staffV(v); } catch (e) { toast(e.message); $('#na').disabled = false; } };
+ $('#na').onclick = async () => { const n = $('#nn').value.trim(), emp = ($('#ne').value || '').trim(); if (!n) return toast('اكتب الاسم'); if (!emp) return toast('اكتب الرقم الوظيفي'); $('#na').disabled = true; try { const j = await call({ action: 'create', role: $('#nr') ? $('#nr').value : roles[0], full_name: n, site_id: $('#ns').value || null, username: emp, phone: $('#np').value.trim(), national_id: $('#ni').value.trim() }); show(j); await loadAll(); staffV(v); } catch (e) { toast(e.message); $('#na').disabled = false; } };
  v.querySelectorAll('[data-rp]').forEach((b) => b.onclick = async () => { if (!confirm('إعادة تعيين كلمة المرور؟')) return; try { show(await call({ action: 'reset_password', user_id: b.dataset.rp })); } catch (e) { toast(e.message); } });
 }
+
 const vName = (id) => (S.vehicles.find((x) => x.id === id) || {}).name || '';
 const TA = 'width:100%;font:inherit;padding:10px;border:1px solid #c8d5ea;border-radius:10px;margin-top:6px;box-sizing:border-box';
 const caseField = (k, x) => `<p class="muted" style="margin:4px 0"><b>${k}:</b> ${esc(x)}</p>`;
