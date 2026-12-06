@@ -752,7 +752,7 @@ async function bkApi(body) {
  return await r.json();
 }
 function bkAgo(day) {
- const n = Math.round((Date.now() - new Date(day + 'T00:00:00Z').getTime()) / 86400000);
+ const n = Math.floor((Date.now() - new Date(day + 'T00:00:00Z').getTime()) / 86400000);
  return n <= 0 ? 'النهاردة' : n === 1 ? 'منذ يوم' : 'منذ ' + n + ' يوم';
 }
 async function bkLast(el) {
