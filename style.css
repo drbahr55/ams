@@ -385,3 +385,17 @@ button.ams-item b{font-weight:600;font-size:13px;line-height:1.35}
 button.ams-item span{display:flex;gap:6px;align-items:center;white-space:nowrap}
 button.ams-item[disabled]{cursor:default;opacity:.95}
 @media (max-width:520px){button.ams-item{flex-direction:column;align-items:flex-start;gap:4px}}
+
+.ams-cust{background:#e8f0ff;color:#0b2c66;border-radius:6px;padding:1px 6px;font-size:11px;font-weight:700}
+.ams-exp{color:#b42318;font-weight:700;margin:4px 0}
+.ams-soon{color:#b54708;font-weight:700;margin:4px 0}
+button.ams-item{flex-wrap:wrap}
+button.ams-item .ams-dates{display:block;width:100%;white-space:normal;font-size:11.5px;color:#5b6b84}
+.yn{display:flex;gap:6px}
+.yn button{border:1px solid #c8d5ea;background:#fff;border-radius:8px;padding:5px 10px;font:inherit;font-size:12px;cursor:pointer;min-height:34px}
+.yn button.ony{background:#0f7b3f;color:#fff;border-color:#0f7b3f}
+.yn button.onn{background:#b42318;color:#fff;border-color:#b42318}
+.ams-jlist{max-height:60vh;overflow:auto}
+.ams-jrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 0;border-top:1px solid #eef2f9;font-size:13px}
+.ams-jrow .jn{flex:1 1 130px;font-weight:600}
+.ams-jrow input[type=date]{font:inherit;font-size:12px;padding:4px;border:1px solid #dbe4f2;border-radius:8px;max-width:140px;min-height:34px}
