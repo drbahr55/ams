@@ -47,7 +47,7 @@ export async function buildBackup(me) {
     'AMS - Advance Medico | نسخة احتياطية كاملة',
     line(['تاريخ التصدير', made.toLocaleString('ar-EG')]),
     line(['تم التصدير بواسطة', (me.full_name || me.username) + ' (' + (ROLE[me.role] || me.role) + ')']),
-    line(['عدد الريجات', sites.length]),
+    line(['عدد البريمات', sites.length]),
     line(['عدد السيارات', vehicles.length]),
     line(['عدد الموظفين', profiles.length]),
     line(['عدد الأعطال', faults.length]),
@@ -58,26 +58,26 @@ export async function buildBackup(me) {
 
   const parts = [head];
 
-  parts.push(section('الريجات', ['المعرف', 'الاسم'], sites.map((s) => [s.id, s.name])));
+  parts.push(section('البريمات', ['المعرف', 'الاسم'], sites.map((s) => [s.id, s.name])));
 
   parts.push(section('السيارات',
-    ['المعرف', 'الاسم', 'رقم اللوحة', 'الموديل', 'الريج', 'الحالة', 'الممرض', 'الطبيب', 'السائق', 'آخر تحديث'],
+    ['المعرف', 'الاسم', 'رقم اللوحة', 'الموديل', 'البريمة', 'الحالة', 'الممرض', 'الطبيب', 'السائق', 'آخر تحديث'],
     vehicles.map((v) => [v.id, v.name, v.plate, v.model, siteName(v.site_id), ST[v.status] || v.status, pName(v.nurse_id), pName(v.doctor_id), pName(v.driver_id), v.updated_at])));
 
   parts.push(section('الموظفون',
-    ['المعرف', 'الاسم', 'الرقم الوظيفي', 'الوظيفة', 'الريج', 'رقم الهاتف', 'الرقم القومي'],
+    ['المعرف', 'الاسم', 'الرقم الوظيفي', 'الوظيفة', 'البريمة', 'رقم الهاتف', 'الرقم القومي'],
     profiles.map((p) => [p.id, p.full_name, p.username, ROLE[p.role] || p.role, siteName(p.site_id), privOf(p.id).phone, privOf(p.id).national_id])));
 
   parts.push(section('الأعطال',
-    ['المعرف', 'السيارة', 'الريج', 'الوصف', 'الخطورة', 'الحالة', 'بلغ', 'تاريخ التسجيل', 'ملاحظة الإصلاح', 'تاريخ الإصلاح'],
+    ['المعرف', 'السيارة', 'البريمة', 'الوصف', 'الخطورة', 'الحالة', 'بلغ', 'تاريخ التسجيل', 'ملاحظة الإصلاح', 'تاريخ الإصلاح'],
     faults.map((f) => { const v = vehicles.find((x) => x.id === f.vehicle_id) || {}; return [f.id, v.name, siteName(v.site_id), f.description, SEV[f.severity] || f.severity, FST[f.status] || f.status, ROLE[f.reporter_role] || f.reporter_role, f.created_at, f.resolution, f.resolved_at]; })));
 
   parts.push(section('الفحوصات',
-    ['المعرف', 'السيارة', 'الريج', 'نوع الفحص', 'النتيجة', 'عدد الملاحظات', 'ملاحظات', 'الملاحظات المكتوبة', 'تاريخ الفحص'],
+    ['المعرف', 'السيارة', 'البريمة', 'نوع الفحص', 'النتيجة', 'عدد الملاحظات', 'ملاحظات', 'الملاحظات المكتوبة', 'تاريخ الفحص'],
     insp.map((i) => { const v = vehicles.find((x) => x.id === i.vehicle_id) || {}; return [i.id, v.name, siteName(v.site_id), KIND[i.kind] || i.kind, ST[i.result] || i.result, i.issues, Array.isArray(i.why) ? i.why.join(' | ') : (i.why || ''), i.notes, i.created_at]; })));
 
   parts.push(section('الحالات',
-    ['المعرف', 'رقم الحالة', 'اسم الحالة', 'الرقم القومي', 'رقم الجوال', 'السن', 'النوع', 'الوصف', 'التشخيص', 'الأدوية المصروفة', 'التقرير النهائي', 'الحالة', 'الريج', 'السيارة', 'أنشأها', 'تاريخ التسجيل', 'تاريخ الإغلاق'],
+    ['المعرف', 'رقم الحالة', 'اسم الحالة', 'الرقم القومي', 'رقم الجوال', 'السن', 'النوع', 'الوصف', 'التشخيص', 'الأدوية المصروفة', 'التقرير النهائي', 'الحالة', 'البريمة', 'السيارة', 'أنشأها', 'تاريخ التسجيل', 'تاريخ الإغلاق'],
     cases.map((c) => [c.id, c.case_no, c.case_name, c.national_id, c.phone, c.age, c.sex === 'male' ? 'ذكر' : c.sex === 'female' ? 'أنثى' : (c.sex || ''), c.description, c.diagnosis, c.meds, c.final_report, c.status === 'closed' ? 'مغلقة' : 'مفتوحة', siteName(c.site_id), vName(c.vehicle_id), pName(c.created_by), c.created_at, c.closed_at])));
 
   return { csv: parts.join('\r\n'), name, counts: { sites: sites.length, vehicles: vehicles.length, profiles: profiles.length, faults: faults.length, insp: insp.length, cases: cases.length } };
