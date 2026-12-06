@@ -73,7 +73,7 @@ function askLogout() {
  const m = modal(`<h3>تسجيل الخروج</h3><p class="muted">هتخرج من حسابك على الجهاز ده، ومحتاج تسجل الدخول تاني في المرة الجاية.</p><div class="ams-row" style="gap:8px;margin-top:6px"><button class="ams-btn red" id="okout">خروج</button><button class="ams-btn ghost" data-close="1">إلغاء</button></div>`);
  m.querySelector('#okout').onclick = async () => { m.remove(); S.me = null; S.page = 'dash'; S.vid = null; await sb.auth.signOut(); loginView('تم تسجيل الخروج. اتمسح الحساب من الجهاز ده.'); };
 }
-const NAV = () => { const r = S.me.role; const n = [['dash', '📊', 'الرئيسية'], ['vehicles', '🚑', 'السيارات']]; if (['gm', 'ceo'].includes(r)) n.push(['crew', '🧑‍🤝‍🧑', 'الطواقم']); n.push(['sites', '📍', 'البريمات']); if (KIND[r] || r === 'gm') n.push(['inspect', '✅', 'الفحص']); n.push(['faults', '🛠️', 'الأعطال']); n.push(['inv', '📦', 'العهدة']); if (r === 'gm') n.push(['cat', '📋', 'كتالوج الأصناف']); if (MANAGES[r]) n.push(['staff', '👥', 'الفريق']); if (['gm', 'ceo'].includes(r)) n.push(['team', '👤', 'الموظفون']); if (['gm', 'ceo', 'doctors', 'nursing', 'nurse', 'doctor'].includes(r)) n.push(['cases', '🩺', 'الحالات']); n.push(['guide', '📖', 'الدليل']); return n; };
+const NAV = () => { const r = S.me.role; const n = [['dash', '📊', 'الرئيسية'], ['vehicles', '🚑', 'السيارات']]; if (['gm', 'ceo'].includes(r)) n.push(['crew', '🧑‍🤝‍🧑', 'الطواقم']); n.push(['sites', '📍', 'البريمات']); if (KIND[r] || r === 'gm') n.push(['inspect', '✅', 'الفحص']); n.push(['faults', '🛠️', 'الأعطال']); n.push(['inv', '📦', 'العهدة']); if (r === 'gm') n.push(['cat', '📋', 'كتالوج الأصناف']); if (['gm', 'ceo'].includes(r)) n.push(['bk', '💾', 'النسخ الاحتياطية']); if (MANAGES[r]) n.push(['staff', '👥', 'الفريق']); if (['gm', 'ceo'].includes(r)) n.push(['team', '👤', 'الموظفون']); if (['gm', 'ceo', 'doctors', 'nursing', 'nurse', 'doctor'].includes(r)) n.push(['cases', '🩺', 'الحالات']); n.push(['guide', '📖', 'الدليل']); return n; };
 const NAV_PRIORITY = ['dash', 'vehicles', 'inspect', 'inv', 'cases', 'faults', 'sites', 'crew', 'staff', 'team', 'guide'];
 function navPrimary(nav) { const keys = NAV_PRIORITY.filter((k) => nav.some(([x]) => x === k)); const pick = keys.slice(0, 4); return nav.filter(([k]) => pick.includes(k)).sort((a, b) => pick.indexOf(a[0]) - pick.indexOf(b[0])); }
 function moreSheet(items) {
@@ -89,7 +89,7 @@ function render() {
  document.querySelectorAll('[data-p]').forEach((b) => b.onclick = () => { S.page = b.dataset.p; S.vid = null; render(); });
  document.querySelectorAll('[data-more]').forEach((b) => b.onclick = () => moreSheet(rest));
  $('#out').onclick = askLogout; $('#out2').onclick = askLogout;
- const v = $('#view'); ({ dash, vehicles: vehiclesV, crew: crewV, sites: sitesV, faults: faultsV, inv: invV, cat: catV, inspect: inspectV, staff: staffV, team: teamV, cases: casesV, guide: guideV }[S.page])(v);
+ const v = $('#view'); ({ dash, vehicles: vehiclesV, crew: crewV, sites: sitesV, faults: faultsV, inv: invV, cat: catV, inspect: inspectV, staff: staffV, team: teamV, cases: casesV, guide: guideV, bk: bkV }[S.page])(v);
 }
 function dash(v) {
  if (['gm', 'ceo'].includes(S.me.role)) return execDash(v);
@@ -128,7 +128,7 @@ function execDash(v) {
  v.innerHTML = `
  <div class="exec-hero"><div><h2>لوحة ${ROLE[S.me.role]}</h2><p>${today}</p></div><div class="exec-score"><b>${pct}%</b><small>جاهزية الأسطول</small></div></div>
  <div class="ams-card" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:space-between">
-  <div style="flex:1;min-width:240px"><b style="font-size:15px;color:#0b2c66">💾 نسخة احتياطية كاملة</b><p class="muted" style="margin:6px 0 0">ملف واحد فيه كل بيانات التطبيق: البريمات، السيارات، الموظفون مع الهاتف والرقم القومي، الأعطال، الفحوصات، والحالات مع بيانات المرضى. بينزل على جهازك انت.</p><p class="muted" style="margin:4px 0 0;color:#b45309">⚠️ الملف فيه بيانات مرضى، احفظه في مكان آمن ومتشاركوش.</p></div>
+  <div style="flex:1;min-width:240px"><b style="font-size:15px;color:#0b2c66">💾 نسخة احتياطية كاملة</b><p class="muted" style="margin:6px 0 0">ملف واحد فيه كل بيانات التطبيق: البريمات، السيارات، الموظفون مع الهاتف والرقم القومي، الأعطال، الفحوصات، والحالات مع بيانات المرضى. بينزل على جهازك انت.</p><p class="muted" style="margin:4px 0 0;color:#b45309">⚠️ الملف فيه بيانات مرضى، احفظه في مكان آمن ومتشاركوش.</p><p id="bklast" style="margin:8px 0 0;font-weight:700;color:#0b2c66">آخر نسخة احتياطية: بيتحسب...</p></div>
   <button class="ams-btn" id="bkexp">تنزيل النسخة الاحتياطية</button>
  </div>
  <div class="exec-kpis">
@@ -156,6 +156,8 @@ function execDash(v) {
   </div><p class="exec-mgr">الإدارة: ${['gm', 'ceo', 'nursing', 'doctors', 'movement', 'maint'].map((r) => `${ROLE[r]} ${cnt(r)}`).join(' · ')}</p><p class="muted">فريق بدون بريمة: ${staff.filter((p) => ['nurse', 'doctor', 'driver'].includes(p.role) && !p.site_id).length}</p></div>
   <div class="ams-card"><h3>تنبيهات تحتاج قرار</h3><ul class="exec-list">${alerts.map(([ic, tx]) => `<li><span class="ai">${ic}</span><span class="at">${tx}</span></li>`).join('') || '<li class="muted">كل حاجة مظبوطة</li>'}</ul></div>
  </div>`;
+ const bl = $('#bklast');
+ if (bl) bkLast(bl);
  const bk = $('#bkexp');
  if (bk) bk.onclick = async () => { const label = bk.textContent; bk.disabled = true; bk.textContent = 'جاري تجهيز الملف...'; try { const r = await buildBackup(S.me); saveCsv(r.csv, r.name); toast('تم تنزيل ' + r.name); } catch (e) { toast('تعذر التصدير: ' + e.message); } finally { bk.disabled = false; bk.textContent = label; } };
 }
@@ -741,6 +743,57 @@ function guideV(v) {
  c.push(card('📱', 'على الموبايل', 'الكل', ['نزّل التطبيق من قائمة المتصفح «إضافة إلى الشاشة الرئيسية»', 'شريط التنقل تحت، ولو الشاشة صغيرة اسحب الشريط بالعرض تشوف باقي الصفحات', 'نفس الحساب ونفس البيانات على الكمبيوتر والموبايل'], null, null));
  v.innerHTML = `<h2 class="ams-h">دليل الاستخدام</h2><div class="ams-card"><h3>ابدأ من هنا</h3><p class="muted">كل خطوة في التطبيق مشروحة تحت بالترتيب. اضغط الزرار اللي تحت أي خطوة يوديك على الشاشة نفسها.</p></div><div class="guide-grid">${c.join('')}</div>`;
  v.querySelectorAll('[data-go]').forEach((b) => b.onclick = () => { S.page = b.dataset.go; S.vid = null; render(); });
+}
+
+async function bkApi(body) {
+ const { data } = await sb.auth.getSession();
+ const tok = (data && data.session && data.session.access_token) || KEY;
+ const r = await fetch(URL_ + '/functions/v1/backup', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: 'Bearer ' + tok }, body: JSON.stringify(body || {}) });
+ return await r.json();
+}
+function bkAgo(day) {
+ const n = Math.round((Date.now() - new Date(day + 'T00:00:00Z').getTime()) / 86400000);
+ return n <= 0 ? 'النهاردة' : n === 1 ? 'منذ يوم' : 'منذ ' + n + ' يوم';
+}
+async function bkLast(el) {
+ try {
+  const d = await bkApi({ action: 'list' });
+  const f = (d.files || [])[0];
+  el.textContent = f ? 'آخر نسخة احتياطية: ' + bkAgo(f.day) + ' (' + f.day + ')' : 'آخر نسخة احتياطية: مفيش نسخة محفوظة لسه';
+ } catch (e) { el.textContent = 'آخر نسخة احتياطية: تعذر قراءة السجل'; }
+}
+async function bkRender() {
+ const box = $('#bklist'); if (!box) return;
+ try {
+  const d = await bkApi({ action: 'list' });
+  if (d.error) throw new Error(d.error);
+  const f = d.files || [];
+  if (!f.length) { box.innerHTML = '<p class="muted">مفيش نسخ محفوظة لسه.</p>'; return; }
+  box.innerHTML = f.map((x, i) => `<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid #eef2f7"><div><b>${esc(x.day)}</b><div class="muted" style="font-size:12px">${x.size ? Math.round(x.size / 1024) + ' كيلوبايت' : ''}</div></div><button class="ams-btn" data-sign="${i}" style="padding:6px 10px">رابط تحميل</button></div>`).join('');
+  box.querySelectorAll('[data-sign]').forEach((b) => b.onclick = async () => {
+   const t0 = b.textContent; b.disabled = true; b.textContent = 'بيجهز...';
+   try {
+    const s = await bkApi({ action: 'sign', path: f[Number(b.dataset.sign)].path });
+    if (s.error) throw new Error(s.error);
+    const a = document.createElement('a'); a.className = 'ams-btn'; a.href = s.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'تحميل (١٠ دقايق)';
+    b.replaceWith(a);
+   } catch (e) { b.disabled = false; b.textContent = t0; toast('تعذر الرابط: ' + e.message); }
+  });
+ } catch (e) { box.innerHTML = '<p class="muted">تعذر تحميل القائمة: ' + esc(e.message) + '</p>'; }
+}
+function bkV(v) {
+ if (!['gm', 'ceo'].includes(S.me.role)) { v.innerHTML = '<div class="ams-card"><p>الشاشة دي للمدير العام بس.</p></div>'; return; }
+ v.innerHTML = `<h2 class="ams-h">النسخ الاحتياطية</h2>
+ <div class="ams-card"><h3>نسخة أسبوعية تلقائية</h3><p class="muted">النظام بيعمل نسخة كاملة كل يوم سبت الساعة ٢:١٥ صباحًا، ويحفظ آخر ٨ أسابيع، والأقدم بيتشال لوحده.</p><p class="muted" style="color:#b45309">⚠️ الملف فيه بيانات مرضى. رابط التحميل بيقفل بعد ١٠ دقايق، ومتشاركوش مع حد.</p><button class="ams-btn" id="bknew">اعمل نسخة دلوقتي</button> <span id="bkmsg" class="muted" style="font-size:13px"></span></div>
+ <div class="ams-card"><h3>النسخ المحفوظة</h3><div id="bklist"><p class="muted">بيتحمّل...</p></div></div>`;
+ const msg = $('#bkmsg');
+ $('#bknew').onclick = async (e) => {
+  const b = e.target; b.disabled = true; msg.textContent = 'بينفذ النسخة...';
+  try { const d = await bkApi({ action: 'dump' }); if (d.error) throw new Error(d.error); msg.textContent = 'تمت (' + (d.rows || 0) + ' سجل)'; await bkRender(); }
+  catch (er) { msg.textContent = 'تعذر: ' + er.message; }
+  finally { b.disabled = false; }
+ };
+ bkRender();
 }
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
