@@ -259,9 +259,10 @@ async function invV(v) {
   const x = vs.find((a) => a.id === S.ivid);
   const editable = !!x && canEditInv(x);
   v.innerHTML = `<h2 class="ams-h">العهدة - Ambulance Check List</h2>
-    <div class="ams-chips" style="margin-bottom:10px">${vs.map((a) => `<button class="ams-code" data-sel="${a.id}" style="${a.id === S.ivid ? 'background:#12326b;color:#fff' : ''}">${esc(a.name)}</button>`).join('') || '<span class="muted">لا سيارات</span>'}</div>
+    ${vs.length > 12 ? `<label class="ams-mv">السيارة<select id="ivsel">${vs.map((a) => `<option value="${a.id}" ${a.id === S.ivid ? 'selected' : ''}>${esc(a.name)}${a.site_id ? ' - ' + esc(siteName(a.site_id)) : ''}</option>`).join('')}</select></label>` : `<div class="ams-chips" style="margin-bottom:10px">${vs.map((a) => `<button class="ams-code" data-sel="${a.id}" style="${a.id === S.ivid ? 'background:#12326b;color:#fff' : ''}">${esc(a.name)}</button>`).join('') || '<span class="muted">لا سيارات</span>'}</div>`}
     ${x ? '<div class="ams-card" id="invcard"><p class="muted">جاري تحميل العهدة...</p></div>' : '<div class="ams-card muted">لا سيارات متاحة لحسابك</div>'}`;
   v.querySelectorAll('[data-sel]').forEach((b) => b.onclick = () => { S.ivid = b.dataset.sel; render(); });
+  const ivsel = v.querySelector('#ivsel'); if (ivsel) ivsel.onchange = () => { S.ivid = ivsel.value; render(); };
   if (!x) return;
   const rows = await loadVi(x.id);
   const card = v.querySelector('#invcard'); if (!card) return;
@@ -405,8 +406,8 @@ function inspCalc(ans, shortages) {
 
 async function inspectV(v) {
   const r = S.me.role;
-  let vs = S.vehicles.filter((x) => x.site_id);
-  if (['nurse', 'doctor'].includes(r)) vs = vs.filter((x) => x.site_id === S.me.site_id);
+  let vs = S.vehicles;
+  if (['nurse', 'doctor'].includes(r)) vs = vs.filter((x) => x.site_id && x.site_id === S.me.site_id);
   if (['nurse', 'doctor'].includes(r) && !S.me.site_id) { v.innerHTML = '<h2 class="ams-h">الفحص</h2><div class="ams-card">لم يتم تعيينك على بريمة بعد. تواصل مع مديرك.</div>'; return; }
   const ans = S.ans || (S.ans = {});
   const x = vs.find((a) => a.id === S.ivSel);
