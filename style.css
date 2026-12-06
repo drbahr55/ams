@@ -345,3 +345,13 @@ body:has(.ams-login) .ams-foot b{color:#f5c451}
 .empty-card .eic{font-size:26px;margin-bottom:8px;line-height:1}
 .empty-card b{display:block;font-size:15px;color:#0b2c66;margin-bottom:5px}
 .empty-card .muted{margin:0 auto 12px;max-width:360px}
+
+/* ---- nav rework + back button ---- */
+.ams-backbar{display:flex;justify-content:flex-end;margin:0 0 10px}
+.ams-back{background:#eef3fa;border:1px solid #c8d5ea;color:#0b2c66;font:inherit;font-size:13px;font-weight:600;padding:7px 14px;border-radius:999px;cursor:pointer;min-height:36px}
+.ams-back:hover{background:#dde8f8}
+.ams-more{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ams-morebtn{display:flex;align-items:center;gap:8px;background:#f4f8ff;border:1px solid #d7e3f5;border-radius:12px;padding:12px;font:inherit;font-size:14px;color:#0f2340;cursor:pointer;text-align:start}
+.ams-morebtn span{font-size:18px}
+.ams-morebtn.on{background:rgba(245,196,81,.18);border-color:rgba(245,196,81,.6)}
+@media (max-width:800px){ .ams-tabs{overflow:visible} .ams-tabs button{min-width:0;flex:1} }
