@@ -373,3 +373,5 @@ body:has(.ams-login) .ams-foot b{color:#f5c451}
   .modal .box div[style*="auto-fit"] label{min-width:0;overflow:hidden}
   .modal .box div[style*="auto-fit"] select{width:100%;max-width:100%;min-width:0}
 }
+
+.modal .box > div{min-width:0;max-width:100%}
