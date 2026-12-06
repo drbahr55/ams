@@ -91,16 +91,18 @@ function render() {
  document.querySelectorAll('[data-more]').forEach((b) => b.onclick = () => moreSheet(rest));
  $('#out').onclick = askLogout; $('#out2').onclick = askLogout;
  const v = $('#view'); ({ dash, vehicles: vehiclesV, crew: crewV, sites: sitesV, faults: faultsV, inv: invV, cat: catV, inspect: inspectV, staff: staffV, team: teamV, cases: casesV, guide: guideV, bk: bkV, arch: archV }[S.page])(v);
+ if (!S.pushChecked) { S.pushChecked = 1; pushState().then((st) => { if (S.pushSt !== st) { S.pushSt = st; render(); } }).catch(() => {}); }
 }
 function dash(v) {
  if (['gm', 'ceo'].includes(S.me.role)) return execDash(v);
  const c = {}; Object.keys(ST).forEach((k) => c[k] = S.vehicles.filter((x) => x.status === k).length);
  const open = S.faults.filter((f) => f.status !== 'resolved'); const unas = S.vehicles.filter((x) => !x.site_id).length;
- v.innerHTML = `<h2 class="ams-h">لوحة التحكم</h2>${notifCard()}<div class="ams-kpis"><div class="kpi k-navy"><b>${S.vehicles.length}</b><span>إجمالي السيارات</span></div><div class="kpi k-green"><b>${c['READY']}</b><span>جاهزة</span></div><div class="kpi k-orange"><b>${c['PENDING'] + c['WARNING']}</b><span>قيد الاستكمال / تحذير</span></div><div class="kpi k-red"><b>${c['NOT READY'] + c['UNDER MAINTENANCE']}</b><span>غير جاهزة / صيانة</span></div></div>
+ v.innerHTML = `<h2 class="ams-h">لوحة التحكم</h2>${notifCard()}${pushCard()}<div class="ams-kpis"><div class="kpi k-navy"><b>${S.vehicles.length}</b><span>إجمالي السيارات</span></div><div class="kpi k-green"><b>${c['READY']}</b><span>جاهزة</span></div><div class="kpi k-orange"><b>${c['PENDING'] + c['WARNING']}</b><span>قيد الاستكمال / تحذير</span></div><div class="kpi k-red"><b>${c['NOT READY'] + c['UNDER MAINTENANCE']}</b><span>غير جاهزة / صيانة</span></div></div>
  <div class="ams-grid2"><div class="ams-card"><h3>حالة الأسطول</h3><ul class="ams-legend">${Object.entries(ST).map(([k, [t]]) => `<li>${badge(k)}<b>${c[k]}</b></li>`).join('')}</ul></div>
  <div class="ams-card"><h3>أعطال مفتوحة (${open.length})</h3>${open.slice(0, 6).map((f) => `<p>🛠️ <b>${esc(S.vehicles.find((x) => x.id === f.vehicle_id)?.name)}</b> - ${esc(f.description)} <span class="muted">(${SEV[f.severity]})</span></p>`).join('') || '<p class="muted">لا توجد أعطال مفتوحة</p>'}</div></div>
  <div class="ams-card"><h3>البريمات</h3>${S.sites.map((s) => `<p>📍 ${esc(s.name)}: ${S.vehicles.filter((x) => x.site_id === s.id).length} سيارة</p>`).join('') || '<p class="muted">لم تضف بريمات بعد</p>'}<p class="muted">سيارات بدون بريمة: ${unas}</p></div>`;
  bindNotif(v);
+ bindPush(v);
 }
 function daysSince(d) { return Math.max(0, Math.round((Date.now() - new Date(d).getTime()) / 86400000)); }
 function execDash(v) {
@@ -129,7 +131,7 @@ function execDash(v) {
  const maxRole = Math.max(1, cnt('nurse'), cnt('doctor'), cnt('driver'));
  v.innerHTML = `
  <div class="exec-hero"><div><h2>لوحة ${ROLE[S.me.role]}</h2><p>${today}</p></div><div class="exec-score"><b>${pct}%</b><small>جاهزية الأسطول</small></div></div>
- ${notifCard()}
+ ${notifCard()}${pushCard()}
  <div class="ams-card" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:space-between">
   <div style="flex:1;min-width:240px"><b style="font-size:15px;color:#0b2c66">💾 نسخة احتياطية كاملة</b><p class="muted" style="margin:6px 0 0">ملف واحد فيه كل بيانات التطبيق: البريمات، السيارات، الموظفون مع الهاتف والرقم القومي، الأعطال، الفحوصات، والحالات مع بيانات المرضى. بينزل على جهازك انت.</p><p class="muted" style="margin:4px 0 0;color:#b45309">⚠️ الملف فيه بيانات مرضى، احفظه في مكان آمن ومتشاركوش.</p><p id="bklast" style="margin:8px 0 0;font-weight:700;color:#0b2c66">آخر نسخة احتياطية: بيتحسب...</p></div>
   <button class="ams-btn" id="bkexp">تنزيل النسخة الاحتياطية</button>
@@ -160,6 +162,7 @@ function execDash(v) {
   <div class="ams-card"><h3>تنبيهات تحتاج قرار</h3><ul class="exec-list">${alerts.map(([ic, tx]) => `<li><span class="ai">${ic}</span><span class="at">${tx}</span></li>`).join('') || '<li class="muted">كل حاجة مظبوطة</li>'}</ul></div>
  </div>`;
  bindNotif(v);
+ bindPush(v);
  const bl = $('#bklast');
  if (bl) bkLast(bl);
  const bk = $('#bkexp');
@@ -716,6 +719,51 @@ async function markAllCasesRead() {
  const { error } = await sb.from('case_reads').insert(list.map((c) => ({ profile_id: S.me.id, case_id: c.id })));
  if (error && !/duplicate|unique/i.test(error.message || '')) toast('تعذر تحديث الإشعارات: ' + error.message);
 }
+
+const VAPID_PUB = 'BLsLHMWYLLuQ3n3lBMeILLp63zNnst2LsC_Nup5oV0OmIbDVtveL9vnXuYRuEIOAb37xeawedk9LgmOToRLgT8E';
+const pushSupported = () => ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window);
+const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isStandalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+const b64ToU8 = (s) => { const pad = '='.repeat((4 - (s.length % 4)) % 4); const b = atob((s + pad).replace(/-/g, '+').replace(/_/g, '/')); const a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; };
+async function pushReg() { try { return await navigator.serviceWorker.ready; } catch (e) { return null; } }
+async function pushState() {
+ if (!pushSupported()) return 'unsupported';
+ if (Notification.permission === 'denied') return 'denied';
+ const reg = await pushReg(); if (!reg) return 'unsupported';
+ const sub = await reg.pushManager.getSubscription();
+ return (Notification.permission === 'granted' && sub) ? 'on' : 'off';
+}
+async function enablePush() {
+ if (!pushSupported()) return toast('المتصفح ده مش بيدعم الإشعارات');
+ const perm = await Notification.requestPermission();
+ if (perm !== 'granted') return toast('لازم تسمح بالإشعارات من إعدادات المتصفح');
+ const reg = await pushReg(); if (!reg) return toast('الإشعارات مش متاحة دلوقتي');
+ let sub = await reg.pushManager.getSubscription();
+ if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(VAPID_PUB) });
+ const j = sub.toJSON();
+ const { error } = await sb.from('push_subscriptions').upsert({ profile_id: S.me.id, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, user_agent: (navigator.userAgent || '').slice(0, 200) }, { onConflict: 'endpoint' });
+ if (error) return toast('تعذر تفعيل الإشعارات: ' + error.message);
+ S.pushSt = 'on'; toast('تم تفعيل الإشعارات على الجهاز ده'); render();
+}
+async function disablePush() {
+ const reg = await pushReg(); if (!reg) return;
+ const sub = await reg.pushManager.getSubscription();
+ if (sub) { const ep = sub.endpoint; await sb.from('push_subscriptions').delete().eq('endpoint', ep); await sub.unsubscribe(); }
+ S.pushSt = 'off'; toast('تم إيقاف الإشعارات على الجهاز ده'); render();
+}
+function pushCard() {
+ const st = S.pushSt || 'off';
+ if (st === 'on') return `<div class="ams-card push-card"><div class="ams-row"><h3>🔔 الإشعارات مفعّلة</h3><button class="ams-btn sm ghost" id="pushoff">إيقاف</button></div><p class="muted">هيوصلك إشعار على الجهاز ده أول ما تتحفظ حالة جديدة.</p></div>`;
+ if (st === 'unsupported') return `<div class="ams-card push-card"><h3>🔔 الإشعارات</h3><p class="muted">المتصفح ده مش بيدعم الإشعارات. افتح التطبيق من كروم أو سفاري على الموبايل.</p></div>`;
+ if (st === 'denied') return `<div class="ams-card push-card"><h3>🔔 الإشعارات مقفولة</h3><p class="muted">انت رفضت الإشعارات قبل كده. افتح إعدادات الموقع في المتصفح واسمح بالإشعارات، وبعدها ارجع هنا.</p></div>`;
+ if (isIOS() && !isStandalone()) return `<div class="ams-card push-card"><h3>🔔 الإشعارات على الآيفون</h3><p class="muted">لازم تضيف التطبيق للشاشة الرئيسية الأول: من سفاري اضغط زر المشاركة ⬆️ ثم «إضافة إلى الشاشة الرئيسية»، وبعدها افتحه من الأيقونة الجديدة واضغط «تفعيل الإشعارات».</p></div>`;
+ return `<div class="ams-card push-card"><div class="ams-row"><h3>🔔 الإشعارات</h3><button class="ams-btn sm" id="pushon">تفعيل الإشعارات</button></div><p class="muted">فعّل الإشعارات عشان يوصلك تنبيه بصوت على الموبايل أول ما تتحفظ حالة جديدة، حتى لو التطبيق مقفول. الإشعار مافيهوش بيانات مريض.</p></div>`;
+}
+function bindPush(v) {
+ const on = v.querySelector('#pushon'); if (on) on.onclick = () => { on.disabled = true; enablePush().finally(() => { on.disabled = false; }); };
+ const off = v.querySelector('#pushoff'); if (off) off.onclick = () => { off.disabled = true; disablePush().finally(() => { off.disabled = false; }); };
+}
+async function notifyCase(id) { try { await sb.functions.invoke('send-push', { body: { case_id: id } }); } catch (e) { } }
 function notifCard() {
  const list = unreadCases();
  if (!list.length) return '';
@@ -771,6 +819,7 @@ function newCase() {
   const row = { case_name: name, national_id: m.querySelector('#cid').value.trim() || null, phone: m.querySelector('#cph').value.trim() || null, age: age ? Number(age) : null, sex: m.querySelector('#cs').value || null, vehicle_id: m.querySelector('#cv').value || null, description: m.querySelector('#cd').value.trim() || null, diagnosis: m.querySelector('#cdx').value.trim() || null, meds: m.querySelector('#cm').value.trim() || null, site_id: site || null, created_by: S.me.id };
   const { data: ins, error } = await sb.from('cases').insert(row).select().single();
   if (error) { b.disabled = false; return toast('تعذر الحفظ: ' + error.message); }
+  notifyCase(ins.id);
   if (ph.length) { b.textContent = 'جاري رفع الصور...'; const n = await uploadPhotos('case', ins.id, ph); toast(n ? `تم تسجيل الحالة ورفع ${n} صورة` : 'تم تسجيل الحالة، لكن الصور لم ترفع'); } else toast('تم تسجيل الحالة');
   m.remove(); await loadAll(); render();
  };
