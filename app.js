@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { buildBackup, saveCsv } from './export-mod.js';
-import { openImport } from './import-mod.js';
+import { buildBackup, saveCsv } from './export-mod.js?v=2';
+import { openImport } from './import-mod.js?v=2';
 const URL_ = 'https://dvpfrxljzxqxlrivnsmq.supabase.co', KEY = 'sb_publishable_jFfySUHpXHr7q1Wl6S2ZFg_LX3Dzkip';
 const sb = createClient(URL_, KEY);
 const ST = { 'READY': ['جاهزة للتشغيل', 'ready'], 'WARNING': ['تحذير', 'warn'], 'PENDING': ['قيد الاستكمال', 'pend'], 'NOT READY': ['غير جاهزة', 'notready'], 'UNDER MAINTENANCE': ['تحت الصيانة', 'maint'] };
