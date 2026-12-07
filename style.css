@@ -1,4 +1,13 @@
 
+.accts{margin-top:2px}
+.accts h3{margin-bottom:8px}
+.acct-row{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #eef3fb;padding:8px 0}
+.acct-row div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.acct-row b{color:#0b2c66;font-size:14px}
+.acct-row .muted{font-size:12px}
+.acct-user{background:#eef3fb;color:#0b2c66;border-radius:8px;padding:3px 8px;font-size:12px;direction:ltr;flex:none}
+.acct-note{margin-top:10px;font-size:12px}
+
 .ams-pwbtn{margin-top:8px;width:100%;background:#fff;border:1px solid #c8d5ea;color:#0b2c66;font:inherit;font-size:13px;padding:8px;border-radius:10px;cursor:pointer}
 .ams-pwbtn:hover{background:#eef3fb}
 .ams-pwtop{font-size:15px;padding:6px 9px}
