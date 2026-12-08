@@ -55,6 +55,7 @@ export function normalizeQueue(data) {
       item.order = counter;
       item.label = 'حلقة ' + arabicNum(counter);
       item.slot = slotText(item.dateISO);
+      if (Number(item.seconds) > 0) item.length = arabicNum(Math.round(Number(item.seconds))) + ' ثانية';
       lastDate = date;
     });
 

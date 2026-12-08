@@ -4,11 +4,11 @@
  * الحلقات متجمّعة بالتبويبات حسب الموضوع، والمنصات مشتركة بينهم.
  */
 
-import { loadQueue } from './js/data.js?v=13';
-import { PLATFORMS, PLATFORM_KEYS, progressText } from './js/platforms.js?v=13';
-import { createStore } from './js/store.js?v=13';
-import { buildCard } from './js/cards.js?v=13';
-import { preload } from './js/share.js?v=13';
+import { loadQueue } from './js/data.js?v=14';
+import { PLATFORMS, PLATFORM_KEYS, progressText } from './js/platforms.js?v=14';
+import { createStore } from './js/store.js?v=14';
+import { buildCard } from './js/cards.js?v=14';
+import { preload } from './js/share.js?v=14';
 import { validateQueue } from './js/validate.js';
 import { el, ar, onIdle, countdownText, ICONS } from './js/ui.js';
 
