@@ -3,11 +3,11 @@
  * صفحة واحدة، من غير سيرفر ومن غير build: ملفات ثابتة على GitHub Pages.
  */
 
-import { loadQueue } from './js/data.js?v=5';
-import { PLATFORMS, PLATFORM_KEYS, progressText } from './js/platforms.js?v=5';
-import { createStore } from './js/store.js?v=5';
-import { buildCard } from './js/cards.js?v=5';
-import { preload } from './js/share.js?v=5';
+import { loadQueue } from './js/data.js?v=6';
+import { PLATFORMS, PLATFORM_KEYS, progressText } from './js/platforms.js?v=6';
+import { createStore } from './js/store.js?v=6';
+import { buildCard } from './js/cards.js?v=6';
+import { preload } from './js/share.js?v=6';
 import { validateQueue } from './js/validate.js';
 import { el, ar, onIdle, countdownText, ICONS } from './js/ui.js';
 
@@ -19,16 +19,16 @@ async function main() {
     return;
   }
 
-  const BUILD = 5;
+  const BUILD = 6;
   const BUILD_DATE = new Date('2026-12-08T12:00:00+02:00');
   const SLOT_HOUR = 21;
 
   const { ok: items } = validateQueue(QUEUE);
-  const byOrderDesc = (a, b) => (b.order || 0) - (a.order || 0);
+  const byOrderAsc = (a, b) => (a.order || 0) - (b.order || 0);
   const seriesIds = (QUEUE.series || []).map((s) => s.id);
   const extrasIds = (QUEUE.extras || []).map((s) => s.id);
-  const series = items.filter((item) => seriesIds.indexOf(item.id) !== -1).sort(byOrderDesc);
-  const extras = items.filter((item) => extrasIds.indexOf(item.id) !== -1).sort(byOrderDesc);
+  const series = items.filter((item) => seriesIds.indexOf(item.id) !== -1).sort(byOrderAsc);
+  const extras = items.filter((item) => extrasIds.indexOf(item.id) !== -1).sort(byOrderAsc);
   const all = series.concat(extras);
   const ready = all.filter((item) => item.video && item.caption);
 
