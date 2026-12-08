@@ -1,25 +1,34 @@
-/* كاش بسيط: الشبكة الأول للصفحة والكود، والكاش الأول للفيديو والصور والخطوط. */
-const VERSION = 'aq-v15';
+/* أوفلاين: الصفحة والكود من الكاش، والفيديوهات اللي اتفتحت بتتحفظ بحد أقصى معين. */
+
+const V = '16';
+const VERSION = 'aq-v' + V;
+const MEDIA_CACHE = VERSION + '-media';
+const MAX_VIDEOS = 10;
+
+const withVersion = (path) => path + '?v=' + V;
 const SHELL = [
   './',
-  'style.css?v=15',
-  'app.js?v=15',
-  'js/ui.js?v=15',
-  'js/store.js?v=15',
-  'js/platforms.js?v=15',
-  'js/share.js?v=15',
-  'js/cards.js?v=15',
+  withVersion('style.css'),
+  withVersion('app.js'),
+  withVersion('js/ui.js'),
+  withVersion('js/store.js'),
+  withVersion('js/platforms.js'),
+  withVersion('js/share.js'),
+  withVersion('js/cards.js'),
+  withVersion('js/data.js'),
+  withVersion('js/validate.js'),
   'data.json',
-  'js/validate.js',
   'manifest.json',
   'assets/avatar.png'
 ];
-const MEDIA = /\.(mp4|jpg|jpeg|png|woff2)$/i;
+
+const VIDEO = /\.mp4$/i;
+const IMAGE = /\.(jpg|jpeg|png|woff2)$/i;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(VERSION)
-      .then((cache) => cache.addAll(SHELL))
+      .then((cache) => Promise.all(SHELL.map((url) => cache.add(url).catch(() => null))))
       .then(() => self.skipWaiting())
   );
 });
@@ -27,10 +36,46 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== VERSION).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(
+        keys.filter((key) => key !== VERSION && key !== MEDIA_CACHE).map((key) => caches.delete(key))
+      ))
       .then(() => self.clients.claim())
   );
 });
+
+/** بيخلي كاش الفيديوهات عند حد أقصى، ويمسح الأقدم. */
+async function trimVideos() {
+  const cache = await caches.open(MEDIA_CACHE);
+  const keys = await cache.keys();
+  const videos = keys.filter((request) => VIDEO.test(new URL(request.url).pathname));
+  const extra = videos.length - MAX_VIDEOS;
+  for (let i = 0; i < extra; i += 1) await cache.delete(videos[i]);
+}
+
+async function cacheFirst(request, cacheName) {
+  const cache = await caches.open(cacheName);
+  const hit = await cache.match(request);
+  if (hit) return hit;
+  const response = await fetch(request);
+  if (response && response.ok) await cache.put(request, response.clone());
+  return response;
+}
+
+async function networkFirst(request) {
+  try {
+    const response = await fetch(request);
+    if (response && response.ok) {
+      const cache = await caches.open(VERSION);
+      await cache.put(request, response.clone());
+    }
+    return response;
+  } catch (error) {
+    const cache = await caches.open(VERSION);
+    const hit = await cache.match(request);
+    if (hit) return hit;
+    return (await cache.match('./')) || Response.error();
+  }
+}
 
 self.addEventListener('fetch', (event) => {
   const request = event.request;
@@ -38,29 +83,18 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  if (MEDIA.test(url.pathname)) {
-    event.respondWith(
-      caches.match(request).then((hit) => {
-        if (hit) return hit;
-        return fetch(request).then((response) => {
-          if (response && response.ok) {
-            const copy = response.clone();
-            caches.open(VERSION).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        });
-      })
-    );
+  if (VIDEO.test(url.pathname)) {
+    event.respondWith(cacheFirst(request, MEDIA_CACHE).then((response) => {
+      event.waitUntil(trimVideos());
+      return response;
+    }));
     return;
   }
 
-  event.respondWith(
-    fetch(request).then((response) => {
-      if (response && response.ok) {
-        const copy = response.clone();
-        caches.open(VERSION).then((cache) => cache.put(request, copy));
-      }
-      return response;
-    }).catch(() => caches.match(request).then((hit) => hit || caches.match('./')))
-  );
+  if (IMAGE.test(url.pathname)) {
+    event.respondWith(cacheFirst(request, VERSION));
+    return;
+  }
+
+  event.respondWith(networkFirst(request));
 });

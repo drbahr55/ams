@@ -4,15 +4,15 @@
  * الحلقات متجمّعة بالتبويبات حسب الموضوع، والمنصات مشتركة بينهم.
  */
 
-import { loadQueue } from './js/data.js?v=15';
-import { PLATFORMS, PLATFORM_KEYS, progressText } from './js/platforms.js?v=15';
-import { createStore } from './js/store.js?v=15';
-import { buildCard } from './js/cards.js?v=15';
-import { preload } from './js/share.js?v=15';
+import { loadQueue } from './js/data.js?v=16';
+import { PLATFORMS, PLATFORM_KEYS, progressText } from './js/platforms.js?v=16';
+import { createStore } from './js/store.js?v=16';
+import { buildCard } from './js/cards.js?v=16';
+import { preload } from './js/share.js?v=16';
 import { validateQueue } from './js/validate.js';
-import { el, ar, onIdle, countdownText, ICONS } from './js/ui.js';
+import { el, ar, onIdle, countdownText, ICONS, toast } from './js/ui.js';
 
-const BUILD = 15;
+const BUILD = 16;
 const BUILD_DATE = new Date('2026-12-08T12:00:00+02:00');
 const SLOT_HOUR = 21;
 const DONE_PLATFORMS = ['facebook', 'tiktok', 'youtube'];
@@ -325,6 +325,13 @@ async function main() {
   setInterval(renderNext, 60000);
 
   if ('serviceWorker' in navigator) {
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let asked = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || asked) return;
+      asked = true;
+      toast('في نسخة جديدة من الصفحة', 'ok', { label: 'حدّث', onClick: () => window.location.reload() });
+    });
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('sw.js').catch(() => {});
     });
