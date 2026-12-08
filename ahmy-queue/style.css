@@ -328,6 +328,8 @@ button { font-family: inherit; }
 
 /* ===== الكارت ===== */
 .card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 240px;
   position: relative;
   display: flex;
   flex-direction: column;

@@ -4,15 +4,15 @@
  * الحلقات متجمّعة بالتبويبات حسب الموضوع، والمنصات مشتركة بينهم.
  */
 
-import { loadQueue } from './js/data.js?v=14';
-import { PLATFORMS, PLATFORM_KEYS, progressText } from './js/platforms.js?v=14';
-import { createStore } from './js/store.js?v=14';
-import { buildCard } from './js/cards.js?v=14';
-import { preload } from './js/share.js?v=14';
+import { loadQueue } from './js/data.js?v=15';
+import { PLATFORMS, PLATFORM_KEYS, progressText } from './js/platforms.js?v=15';
+import { createStore } from './js/store.js?v=15';
+import { buildCard } from './js/cards.js?v=15';
+import { preload } from './js/share.js?v=15';
 import { validateQueue } from './js/validate.js';
 import { el, ar, onIdle, countdownText, ICONS } from './js/ui.js';
 
-const BUILD = 14;
+const BUILD = 15;
 const BUILD_DATE = new Date('2026-12-08T12:00:00+02:00');
 const SLOT_HOUR = 21;
 const DONE_PLATFORMS = ['facebook', 'tiktok', 'youtube'];
@@ -130,8 +130,11 @@ async function main() {
       entries.forEach((entry) => {
         if (!entry.isIntersecting) return;
         observer.disconnect();
-        preloadQueue.push(item);
-        pumpPreloads();
+        // بنستنى الرسم الأول يخلص، عشان تحميل الفيديو ميزاحمش البوسترات
+        setTimeout(() => {
+          preloadQueue.push(item);
+          pumpPreloads();
+        }, 1500);
       });
     }, { rootMargin: '200px' });
     observer.observe(card);
@@ -286,6 +289,12 @@ async function main() {
     }
     if (done.length) {
       nodes.list.appendChild(groupBlock('نزلت على كل المنصات', countLabel(done.length, EPISODE_WORDS), done, 'group-done'));
+    }
+
+    const firstPoster = nodes.list.querySelector('.card img');
+    if (firstPoster) {
+      firstPoster.setAttribute('loading', 'eager');
+      firstPoster.setAttribute('fetchpriority', 'high');
     }
   }
 

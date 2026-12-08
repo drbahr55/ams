@@ -39,7 +39,7 @@ export function buildCard(item, ctx) {
     className: 'poster',
     attrs: { href: item.video, target: '_blank', rel: 'noopener', 'aria-label': 'شوف فيديو ' + item.title }
   }, [
-    el('img', { attrs: { src: posterFor(item), alt: '', width: '82', height: '110', loading: 'lazy', decoding: 'async' } }),
+    el('img', { attrs: { src: posterFor(item), alt: '', width: '82', height: '110', loading: 'lazy', decoding: 'async', fetchpriority: 'low' } }),
     el('span', { className: 'poster-play', html: '<span>' + ICONS.play + '</span>' }),
     item.length ? el('span', { className: 'poster-dur', text: shortLength(item.length) }) : null
   ]);
