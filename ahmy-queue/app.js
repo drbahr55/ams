@@ -3,11 +3,11 @@
  * صفحة واحدة، من غير سيرفر ومن غير build: ملفات ثابتة على GitHub Pages.
  */
 
-import { loadQueue } from './js/data.js?v=8';
-import { PLATFORMS, PLATFORM_KEYS, progressText } from './js/platforms.js?v=8';
-import { createStore } from './js/store.js?v=8';
-import { buildCard } from './js/cards.js?v=8';
-import { preload } from './js/share.js?v=8';
+import { loadQueue } from './js/data.js?v=9';
+import { PLATFORMS, PLATFORM_KEYS, progressText } from './js/platforms.js?v=9';
+import { createStore } from './js/store.js?v=9';
+import { buildCard } from './js/cards.js?v=9';
+import { preload } from './js/share.js?v=9';
 import { validateQueue } from './js/validate.js';
 import { el, ar, onIdle, countdownText, ICONS } from './js/ui.js';
 
@@ -19,7 +19,7 @@ async function main() {
     return;
   }
 
-  const BUILD = 8;
+  const BUILD = 9;
   const BUILD_DATE = new Date('2026-12-08T12:00:00+02:00');
   const SLOT_HOUR = 21;
 
@@ -181,22 +181,67 @@ async function main() {
       ])
     ]);
     groupItems.forEach((item) => {
-      group.appendChild(buildCard(item, { store, onPosted: renderProgress, watchPreload }));
+      group.appendChild(buildCard(item, { store, onPosted: refresh, watchPreload }));
     });
     return group;
   }
 
+  /* ===== ترتيب القايمة ===== */
+  // القاعدة في مكان واحد: الحلقة اللي اترفعت على التلاتة دول بتنزل تحت، والباقي فوق.
+  const DONE_PLATFORMS = ['facebook', 'tiktok', 'youtube'];
+
+  function doneEverywhere(item) {
+    return DONE_PLATFORMS.every((key) => store.postedOn(key, item.id));
+  }
+
+  function splitByDone(list) {
+    const pending = [];
+    const done = [];
+    list.forEach((item) => (doneEverywhere(item) ? done : pending).push(item));
+    pending.sort(byOrderAsc);
+    done.sort(byOrderAsc);
+    return { pending, done };
+  }
+
+  function countLabel(count, forms) {
+    if (count === 1) return forms.one;
+    if (count === 2) return forms.two;
+    if (count <= 10) return ar(count) + ' ' + forms.few;
+    return ar(count) + ' ' + forms.many;
+  }
+
+  const EPISODE_WORDS = { one: 'حلقة واحدة', two: 'حلقتين', few: 'حلقات', many: 'حلقة' };
+  const CLIP_WORDS = { one: 'فيديو واحد', two: 'فيديوين', few: 'فيديوهات', many: 'فيديو' };
+
   function renderList() {
     nodes.list.innerHTML = '';
-    nodes.list.appendChild(groupBlock('السلسلة', ar(series.length) + ' حلقات جاهزة', series));
+    const main = splitByDone(series);
+    nodes.list.appendChild(groupBlock('السلسلة', countLabel(main.pending.length, EPISODE_WORDS) + ' جاهزة', main.pending));
     if (extras.length) {
-      nodes.list.appendChild(groupBlock('مقاطع تانية', ar(extras.length) + ' فيديو', extras));
+      const other = splitByDone(extras);
+      if (other.pending.length) {
+        nodes.list.appendChild(groupBlock('مقاطع تانية', countLabel(other.pending.length, CLIP_WORDS) + ' جاهزة', other.pending));
+      }
+      if (other.done.length) {
+        nodes.list.appendChild(groupBlock('نزلت على كل المنصات', countLabel(other.done.length, CLIP_WORDS), other.done, 'group-done'));
+      }
+    }
+    if (main.done.length) {
+      nodes.list.appendChild(groupBlock('نزلت على كل المنصات', countLabel(main.done.length, EPISODE_WORDS), main.done, 'group-done'));
     }
   }
 
   function render() {
     renderProgress();
     renderList();
+  }
+
+  /** بعد أي تعليم كمرفوع: نحدّث العدّاد ونعيد ترتيب القايمة من غير ما نفقد مكانه في الصفحة. */
+  function refresh() {
+    const y = window.scrollY;
+    renderProgress();
+    renderList();
+    window.scrollTo(0, y);
   }
 
   /* ===== التثبيت على الشاشة ===== */

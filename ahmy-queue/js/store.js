@@ -94,6 +94,9 @@ export function createStore(platformKeys) {
     isPosted(id) {
       return (state.posted[state.platform] || []).indexOf(id) !== -1;
     },
+    postedOn(key, id) {
+      return (state.posted[key] || []).indexOf(id) !== -1;
+    },
     togglePosted(id) {
       const list = (state.posted[state.platform] || []).slice();
       const at = list.indexOf(id);
