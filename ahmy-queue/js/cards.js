@@ -120,7 +120,20 @@ export function buildCard(item, ctx) {
       ctx.onPosted();
     }
     confirmRow.hidden = true;
-    toast('اتعلمت كمرفوعة على ' + platform.label);
+    toast('اتعلمت كمرفوعة على ' + platform.label, 'ok', {
+      label: 'تراجع',
+      onClick: () => {
+        if (ctx.store.isPosted(item.id)) {
+          ctx.store.togglePosted(item.id);
+          card.setAttribute('data-posted', 'false');
+          chip.setAttribute('aria-pressed', 'false');
+          chip.innerHTML = 'جديد';
+          flag.hidden = true;
+          ctx.onPosted();
+        }
+        toast('شيلنا العلامة');
+      }
+    });
   });
   confirmNo.addEventListener('click', () => { confirmRow.hidden = true; });
 

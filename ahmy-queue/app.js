@@ -12,7 +12,7 @@ import { preload } from './js/share.js?v=14';
 import { validateQueue } from './js/validate.js';
 import { el, ar, onIdle, countdownText, ICONS } from './js/ui.js';
 
-const BUILD = 13;
+const BUILD = 14;
 const BUILD_DATE = new Date('2026-12-08T12:00:00+02:00');
 const SLOT_HOUR = 21;
 const DONE_PLATFORMS = ['facebook', 'tiktok', 'youtube'];
@@ -49,7 +49,17 @@ const EPISODE_WORDS = { one: 'حلقة واحدة', two: 'حلقتين', few: '�
 async function main() {
   const raw = await loadQueue().catch(() => null);
   if (!raw) {
-    nodes.list.innerHTML = '<p class="boot-error">مش قادر أجيب بيانات الحلقات. اتأكد من النت وجرّب تحديث الصفحة.</p>';
+    nodes.list.innerHTML = '';
+    nodes.list.appendChild(el('div', { className: 'empty' }, [
+      el('p', { className: 'empty-title', text: 'مش قادر أجيب الحلقات' }),
+      el('p', { className: 'empty-text', text: 'اتأكد من النت وجرّب تاني. الحلقات اللي نزلتها قبل كده محفوظة على جهازك.' }),
+      el('button', {
+        className: 'btn-mini is-yes',
+        attrs: { type: 'button' },
+        text: 'جرّب تاني',
+        on: { click: () => window.location.reload() }
+      })
+    ]));
     return;
   }
 

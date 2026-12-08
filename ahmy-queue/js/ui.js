@@ -84,13 +84,25 @@ function legacyCopy(text) {
 
 let toastTimer = 0;
 /** رسالة قصيرة تحت الشاشة. */
-export function toast(message, kind = 'ok') {
+export function toast(message, kind = 'ok', action = null) {
   const node = document.getElementById('toast');
   if (!node) return;
   node.textContent = message;
+  if (action) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'toast-action';
+    button.textContent = action.label;
+    button.addEventListener('click', () => {
+      node.className = 'toast';
+      clearTimeout(toastTimer);
+      action.onClick();
+    });
+    node.appendChild(button);
+  }
   node.className = 'toast is-on' + (kind === 'warn' ? ' is-warn' : '');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { node.className = 'toast'; }, 3600);
+  toastTimer = setTimeout(() => { node.className = 'toast'; }, action ? 6000 : 3600);
 }
 
 /** تنزيل ملف على الجهاز. */
@@ -120,8 +132,14 @@ export function onIdle(callback) {
 /** ينسّق مدة بالثواني: «باقي ٦ س ٤٠ د». */
 export function countdownText(ms) {
   const totalMinutes = Math.max(0, Math.round(ms / 60000));
-  const hours = Math.floor(totalMinutes / 60);
+  const days = Math.floor(totalMinutes / 1440);
+  const hours = Math.floor((totalMinutes % 1440) / 60);
   const minutes = totalMinutes % 60;
+  if (days >= 2) {
+    const dayText = days === 2 ? 'يومين' : (days <= 10 ? ar(days) + ' أيام' : ar(days) + ' يوم');
+    return hours ? 'باقي ' + dayText + ' و' + ar(hours) + ' س' : 'باقي ' + dayText;
+  }
+  if (days === 1) return hours ? 'باقي يوم و' + ar(hours) + ' س' : 'باقي يوم';
   if (hours <= 0) return 'باقي ' + ar(minutes) + ' د';
   if (minutes === 0) return 'باقي ' + ar(hours) + ' س';
   return 'باقي ' + ar(hours) + ' س ' + ar(minutes) + ' د';
