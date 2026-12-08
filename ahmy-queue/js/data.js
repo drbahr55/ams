@@ -42,6 +42,7 @@ export function slotText(iso) {
  */
 export function normalizeQueue(data) {
   let lastDate = null;
+  let counter = 0;
   (data.series || []).forEach((series) => {
     const step = Number(series.stepDays) > 0 ? Math.round(Number(series.stepDays)) : 1;
     let base = parseISO(series.startISO);
@@ -49,15 +50,18 @@ export function normalizeQueue(data) {
 
     (series.episodes || []).forEach((item, index) => {
       const date = addDays(base, index * step);
+      counter += 1;
       item.dateISO = toISO(date);
-      item.order = index + 1;
-      item.label = 'حلقة ' + arabicNum(index + 1);
+      item.order = counter;
+      item.label = 'حلقة ' + arabicNum(counter);
       item.slot = slotText(item.dateISO);
       lastDate = date;
     });
 
-    (series.extras || []).forEach((item, index) => {
-      item.order = index + 1;
+    (series.extras || []).forEach((item) => {
+      counter += 1;
+      item.order = counter;
+      item.label = 'حلقة ' + arabicNum(counter);
     });
   });
   return data;

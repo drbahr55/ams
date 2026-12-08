@@ -1,21 +1,22 @@
 /**
  * احمي نفسك · طابور النشر
  * صفحة واحدة، من غير سيرفر ومن غير build: ملفات ثابتة على GitHub Pages.
- * كل سلسلة ليها قايمتها وحالتها، والمنصات مشتركة بينهم.
+ * الحلقات متجمّعة بالتبويبات حسب الموضوع، والمنصات مشتركة بينهم.
  */
 
-import { loadQueue } from './js/data.js?v=12';
-import { PLATFORMS, PLATFORM_KEYS, progressText } from './js/platforms.js?v=12';
-import { createStore } from './js/store.js?v=12';
-import { buildCard } from './js/cards.js?v=12';
-import { preload } from './js/share.js?v=12';
+import { loadQueue } from './js/data.js?v=13';
+import { PLATFORMS, PLATFORM_KEYS, progressText } from './js/platforms.js?v=13';
+import { createStore } from './js/store.js?v=13';
+import { buildCard } from './js/cards.js?v=13';
+import { preload } from './js/share.js?v=13';
 import { validateQueue } from './js/validate.js';
 import { el, ar, onIdle, countdownText, ICONS } from './js/ui.js';
 
-const BUILD = 11;
+const BUILD = 13;
 const BUILD_DATE = new Date('2026-12-08T12:00:00+02:00');
 const SLOT_HOUR = 21;
 const DONE_PLATFORMS = ['facebook', 'tiktok', 'youtube'];
+const ALL_TAB = { id: 'all', name: 'كل الحلقات', short: 'الكل' };
 
 const nodes = {
   tabs: document.getElementById('tabs'),
@@ -29,8 +30,11 @@ const nodes = {
   footMeta: document.getElementById('foot-meta')
 };
 
-function byOrderAsc(a, b) {
-  return (a.order || 0) - (b.order || 0);
+function byDate(a, b) {
+  const left = a.dateISO || '';
+  const right = b.dateISO || '';
+  if (left === right) return (a.order || 0) - (b.order || 0);
+  return left < right ? -1 : 1;
 }
 
 function countLabel(count, forms) {
@@ -41,7 +45,6 @@ function countLabel(count, forms) {
 }
 
 const EPISODE_WORDS = { one: 'حلقة واحدة', two: 'حلقتين', few: 'حلقات', many: 'حلقة' };
-const CLIP_WORDS = { one: 'فيديو واحد', two: 'فيديوين', few: 'فيديوهات', many: 'فيديو' };
 
 async function main() {
   const raw = await loadQueue().catch(() => null);
@@ -53,31 +56,41 @@ async function main() {
   const { ok: validItems } = validateQueue(raw);
   const validIds = new Set(validItems.map((item) => item.id));
 
-  const allSeries = (raw.series || [])
-    .filter((series) => series && series.id)
-    .map((series) => {
-      const episodes = (series.episodes || []).filter((item) => validIds.has(item.id)).sort(byOrderAsc);
-      const extras = (series.extras || []).filter((item) => validIds.has(item.id)).sort(byOrderAsc);
-      return { id: series.id, name: series.name || series.id, short: series.short || series.name, episodes, extras };
+  const allItems = [];
+  (raw.series || []).forEach((series) => {
+    (series.episodes || []).forEach((item) => {
+      if (validIds.has(item.id)) allItems.push(item);
     });
+    (series.extras || []).forEach((item) => {
+      if (validIds.has(item.id)) allItems.push(item);
+    });
+  });
+  allItems.sort(byDate);
 
-  if (!allSeries.length) {
-    nodes.list.innerHTML = '<p class="boot-error">مفيش سلاسل في البيانات.</p>';
+  const groups = [ALL_TAB].concat(
+    (raw.groups || [])
+      .filter((group) => group && group.id)
+      .map((group) => ({ id: group.id, name: group.name || group.id, short: group.short || group.name || group.id }))
+  );
+
+  if (!allItems.length && !raw.groups) {
+    nodes.list.innerHTML = '<p class="boot-error">مفيش حلقات في البيانات.</p>';
     return;
   }
 
-  const store = createStore(PLATFORM_KEYS, allSeries.map((series) => series.id));
+  const store = createStore(PLATFORM_KEYS, groups.map((group) => group.id));
 
-  function active() {
-    return allSeries.find((series) => series.id === store.seriesId) || allSeries[0];
+  function activeTab() {
+    return groups.find((group) => group.id === store.tabId) || groups[0];
   }
 
-  function itemsOf(series) {
-    return series.episodes.concat(series.extras);
+  function itemsOf(group) {
+    if (group.id === ALL_TAB.id) return allItems.slice();
+    return allItems.filter((item) => item.group === group.id);
   }
 
-  function readyOf(series) {
-    return itemsOf(series).filter((item) => item.video && item.caption);
+  function readyOf(group) {
+    return itemsOf(group).filter((item) => item.video && item.caption);
   }
 
   /* ===== التحميل المسبق للفيديو ===== */
@@ -114,7 +127,7 @@ async function main() {
     observer.observe(card);
   }
 
-  /* ===== سلسلة ومكان ===== */
+  /* ===== مين نزل ومين لسه ===== */
   function doneEverywhere(item) {
     return DONE_PLATFORMS.every((key) => store.postedOn(key, item.id));
   }
@@ -123,33 +136,28 @@ async function main() {
     const pending = [];
     const done = [];
     list.forEach((item) => (doneEverywhere(item) ? done : pending).push(item));
-    pending.sort(byOrderAsc);
-    done.sort(byOrderAsc);
+    pending.sort(byDate);
+    done.sort(byDate);
     return { pending, done };
   }
 
-  function renderSeriesTabs() {
-    if (allSeries.length < 2) {
-      nodes.seriesTabs.hidden = true;
-      nodes.seriesTabs.innerHTML = '';
-      return;
-    }
+  function renderGroupTabs() {
     nodes.seriesTabs.innerHTML = '';
-    allSeries.forEach((series) => {
-      const count = readyOf(series).length;
+    groups.forEach((group) => {
+      const count = readyOf(group).length;
       const button = el('button', {
         className: 'series-tab',
         attrs: {
           type: 'button',
           role: 'tab',
-          id: 'series-' + series.id,
-          'aria-selected': series.id === store.seriesId ? 'true' : 'false'
+          id: 'group-' + group.id,
+          'aria-selected': group.id === store.tabId ? 'true' : 'false'
         },
-        html: '<span>' + series.short + '</span>' + (count ? ' <span class="count">' + ar(count) + '</span>' : '')
+        html: '<span>' + group.short + '</span>' + (count ? ' <span class="count">' + ar(count) + '</span>' : '')
       });
       button.addEventListener('click', () => {
-        if (store.seriesId === series.id) return;
-        store.setSeries(series.id);
+        if (store.tabId === group.id) return;
+        store.setTab(group.id);
         renderAll();
         window.scrollTo(0, 0);
       });
@@ -183,7 +191,7 @@ async function main() {
   }
 
   function renderProgress() {
-    const ready = readyOf(active());
+    const ready = readyOf(activeTab());
     const done = ready.filter((item) => store.isPosted(item.id)).length;
     const total = ready.length;
     nodes.progText.textContent = progressText(store.platform, done, total);
@@ -203,7 +211,7 @@ async function main() {
 
   function renderNext() {
     const now = new Date();
-    const upcoming = active().episodes
+    const upcoming = itemsOf(activeTab())
       .map((item) => ({ item, at: slotTime(item) }))
       .filter((entry) => entry.at && entry.at.getTime() > now.getTime())
       .sort((a, b) => a.at - b.at)[0];
@@ -227,55 +235,52 @@ async function main() {
 
   /* ===== القايمة ===== */
   function groupBlock(title, subtitle, groupItems, extraClass) {
-    const group = el('section', { className: 'group' + (extraClass ? ' ' + extraClass : '') }, [
+    const block = el('section', { className: 'group' + (extraClass ? ' ' + extraClass : '') }, [
       el('div', { className: 'group-head' }, [
         el('h2', { className: 'group-title', text: title }),
         el('span', { className: 'group-sub', text: subtitle })
       ])
     ]);
     groupItems.forEach((item) => {
-      group.appendChild(buildCard(item, { store, onPosted: refresh, watchPreload }));
+      block.appendChild(buildCard(item, { store, onPosted: refresh, watchPreload }));
     });
-    return group;
+    return block;
   }
 
-  function emptyBlock(series) {
+  function emptyBlock(group) {
+    const isAll = group.id === ALL_TAB.id;
     return el('div', { className: 'empty' }, [
       el('p', { className: 'empty-title', text: 'القسم جاهز، مستني أول حلقة' }),
       el('p', {
         className: 'empty-text',
-        text: 'أول ما ترفع حلقة «' + series.name + '» هتلاقيها هنا بكارت زي باقي الحلقات: الفيديو، الكابشن، وأزرار النشر لكل منصة.'
+        text: isAll
+          ? 'أول ما ترفع حلقة هتلاقيها هنا بكارت زي باقي الحلقات: الفيديو، الكابشن، وأزرار النشر لكل منصة.'
+          : 'أول ما ترفع حلقة «' + group.name + '» هتلاقيها هنا بكارت زي باقي الحلقات: الفيديو، الكابشن، وأزرار النشر لكل منصة.'
       })
     ]);
   }
 
   function renderList() {
-    const series = active();
+    const group = activeTab();
+    const items = itemsOf(group);
     nodes.list.innerHTML = '';
 
-    if (!itemsOf(series).length) {
-      nodes.list.appendChild(emptyBlock(series));
+    if (!items.length) {
+      nodes.list.appendChild(emptyBlock(group));
       return;
     }
 
-    const main = splitByDone(series.episodes);
-    if (main.pending.length) {
-      nodes.list.appendChild(groupBlock('السلسلة', countLabel(main.pending.length, EPISODE_WORDS) + ' جاهزة', main.pending));
+    const { pending, done } = splitByDone(items);
+    if (pending.length) {
+      nodes.list.appendChild(groupBlock(group.name, countLabel(pending.length, EPISODE_WORDS) + ' جاهزة', pending));
     }
-    const other = splitByDone(series.extras);
-    if (other.pending.length) {
-      nodes.list.appendChild(groupBlock('مقاطع تانية', countLabel(other.pending.length, CLIP_WORDS) + ' جاهزة', other.pending));
-    }
-    if (main.done.length) {
-      nodes.list.appendChild(groupBlock('نزلت على كل المنصات', countLabel(main.done.length, EPISODE_WORDS), main.done, 'group-done'));
-    }
-    if (other.done.length) {
-      nodes.list.appendChild(groupBlock('نزلت على كل المنصات', countLabel(other.done.length, CLIP_WORDS), other.done, 'group-done'));
+    if (done.length) {
+      nodes.list.appendChild(groupBlock('نزلت على كل المنصات', countLabel(done.length, EPISODE_WORDS), done, 'group-done'));
     }
   }
 
   function renderAll() {
-    renderSeriesTabs();
+    renderGroupTabs();
     renderPlatformTabs();
     renderProgress();
     renderList();
@@ -287,7 +292,7 @@ async function main() {
     const y = window.scrollY;
     renderProgress();
     renderList();
-    renderSeriesTabs();
+    renderGroupTabs();
     window.scrollTo(0, y);
   }
 
@@ -297,7 +302,7 @@ async function main() {
   }
 
   renderAll();
-  window.addEventListener('resize', renderSeriesTabs);
+  window.addEventListener('resize', renderGroupTabs);
   setInterval(renderNext, 60000);
 
   if ('serviceWorker' in navigator) {

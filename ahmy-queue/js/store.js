@@ -59,7 +59,7 @@ function blank(platformKeys) {
   return { v: 2, platform: platformKeys[0], posted, notes: {}, installDismissed: false };
 }
 
-export function createStore(platformKeys, seriesIds = []) {
+export function createStore(platformKeys, tabIds = []) {
   const saved = readJSON(KEY, null);
   const state = saved && saved.v === 2 ? saved : (migrate(platformKeys) || blank(platformKeys));
 
@@ -69,7 +69,7 @@ export function createStore(platformKeys, seriesIds = []) {
   });
   if (!state.notes) state.notes = {};
   if (platformKeys.indexOf(state.platform) === -1) state.platform = platformKeys[0];
-  if (seriesIds.length && seriesIds.indexOf(state.seriesId) === -1) state.seriesId = seriesIds[0];
+  if (tabIds.length && tabIds.indexOf(state.tabId) === -1) state.tabId = tabIds[0];
   writeJSON(KEY, state);
 
   let saveTimer = 0;
@@ -87,12 +87,12 @@ export function createStore(platformKeys, seriesIds = []) {
     get platform() {
       return state.platform;
     },
-    get seriesId() {
-      return state.seriesId;
+    get tabId() {
+      return state.tabId;
     },
-    setSeries(id) {
-      if (seriesIds.length && seriesIds.indexOf(id) === -1) return;
-      state.seriesId = id;
+    setTab(id) {
+      if (tabIds.length && tabIds.indexOf(id) === -1) return;
+      state.tabId = id;
       flush();
     },
     setPlatform(key) {
