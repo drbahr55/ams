@@ -3,11 +3,11 @@
  * صفحة واحدة، من غير سيرفر ومن غير build: ملفات ثابتة على GitHub Pages.
  */
 
-import { loadQueue } from './js/data.js?v=9';
-import { PLATFORMS, PLATFORM_KEYS, progressText } from './js/platforms.js?v=9';
-import { createStore } from './js/store.js?v=9';
-import { buildCard } from './js/cards.js?v=9';
-import { preload } from './js/share.js?v=9';
+import { loadQueue } from './js/data.js?v=10';
+import { PLATFORMS, PLATFORM_KEYS, progressText } from './js/platforms.js?v=10';
+import { createStore } from './js/store.js?v=10';
+import { buildCard } from './js/cards.js?v=10';
+import { preload } from './js/share.js?v=10';
 import { validateQueue } from './js/validate.js';
 import { el, ar, onIdle, countdownText, ICONS } from './js/ui.js';
 
@@ -19,7 +19,7 @@ async function main() {
     return;
   }
 
-  const BUILD = 9;
+  const BUILD = 10;
   const BUILD_DATE = new Date('2026-12-08T12:00:00+02:00');
   const SLOT_HOUR = 21;
 
@@ -42,8 +42,7 @@ async function main() {
     list: document.getElementById('list'),
     next: document.getElementById('next'),
     footMeta: document.getElementById('foot-meta'),
-    install: document.getElementById('install')
-  };
+    };
 
   /* ===== التحميل المسبق للفيديو ===== */
   const preloadQueue = [];
@@ -242,24 +241,6 @@ async function main() {
     renderProgress();
     renderList();
     window.scrollTo(0, y);
-  }
-
-  /* ===== التثبيت على الشاشة ===== */
-  let installPrompt = null;
-  if (nodes.install) {
-    window.addEventListener('beforeinstallprompt', (event) => {
-      event.preventDefault();
-      installPrompt = event;
-      if (!store.installDismissed) nodes.install.hidden = false;
-    });
-    nodes.install.addEventListener('click', async () => {
-      if (!installPrompt) return;
-      installPrompt.prompt();
-      const choice = await installPrompt.userChoice.catch(() => ({ outcome: 'dismissed' }));
-      installPrompt = null;
-      nodes.install.hidden = true;
-      if (choice.outcome !== 'accepted') store.dismissInstall();
-    });
   }
 
   /* ===== الفوتر ===== */
