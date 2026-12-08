@@ -3,11 +3,11 @@
  * صفحة واحدة، من غير سيرفر ومن غير build: ملفات ثابتة على GitHub Pages.
  */
 
-import { loadQueue } from './js/data.js?v=7';
-import { PLATFORMS, PLATFORM_KEYS, progressText } from './js/platforms.js?v=7';
-import { createStore } from './js/store.js?v=7';
-import { buildCard } from './js/cards.js?v=7';
-import { preload } from './js/share.js?v=7';
+import { loadQueue } from './js/data.js?v=8';
+import { PLATFORMS, PLATFORM_KEYS, progressText } from './js/platforms.js?v=8';
+import { createStore } from './js/store.js?v=8';
+import { buildCard } from './js/cards.js?v=8';
+import { preload } from './js/share.js?v=8';
 import { validateQueue } from './js/validate.js';
 import { el, ar, onIdle, countdownText, ICONS } from './js/ui.js';
 
@@ -19,7 +19,7 @@ async function main() {
     return;
   }
 
-  const BUILD = 7;
+  const BUILD = 8;
   const BUILD_DATE = new Date('2026-12-08T12:00:00+02:00');
   const SLOT_HOUR = 21;
 
@@ -134,7 +134,7 @@ async function main() {
     const done = ready.filter((item) => store.isPosted(item.id)).length;
     const total = ready.length;
     nodes.progText.textContent = progressText(store.platform, done, total);
-    nodes.progPct.textContent = done > 0 ? ar(Math.round((done / total) * 100)) + '%' : '';
+    nodes.progPct.textContent = done > 0 ? ar(done) + '/' + ar(total) : '';
     nodes.track.setAttribute('aria-valuemax', String(total));
     nodes.track.setAttribute('aria-valuenow', String(done));
     nodes.fill.style.width = (total ? Math.round((done / total) * 100) : 0) + '%';

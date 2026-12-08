@@ -59,15 +59,22 @@ export function buildCard(item, ctx) {
 
   const chip = el('button', {
     className: 'chip',
-    attrs: { type: 'button', 'aria-pressed': posted ? 'true' : 'false' }
-  }, [posted ? ICONS.check : null, document.createTextNode(posted ? 'تم النشر' : 'جديد')]);
+    attrs: { type: 'button', 'aria-pressed': posted ? 'true' : 'false' },
+    html: (posted ? ICONS.check : '') + (posted ? 'تم النشر' : 'جديد')
+  });
   chip.addEventListener('click', () => {
     const next = ctx.store.togglePosted(item.id);
     card.setAttribute('data-posted', next ? 'true' : 'false');
     chip.setAttribute('aria-pressed', next ? 'true' : 'false');
     chip.innerHTML = next ? ICONS.check + 'تم النشر' : 'جديد';
+    flag.hidden = !next;
     ctx.onPosted();
   });
+
+  const flag = el('p', { className: 'card-flag', attrs: { hidden: !posted } }, [
+    el('span', { html: ICONS.check }),
+    el('span', { text: 'اترفعت على ' + platform.label })
+  ]);
 
   const body = el('div', { className: 'card-body' }, [
     el('p', { className: 'card-eyebrow', text: item.label || '' }),
@@ -77,6 +84,7 @@ export function buildCard(item, ctx) {
     el('div', { className: 'card-meta' }, [chip, hookToggle])
   ]);
 
+  card.appendChild(flag);
   card.appendChild(el('div', { className: 'card-head' }, [poster, body]));
   card.appendChild(captionPanel);
 
@@ -96,6 +104,26 @@ export function buildCard(item, ctx) {
     ]));
   }
 
+  const confirmText = el('p', { className: 'confirm-text', text: 'نشرتها على ' + platform.label + '؟' });
+  const confirmYes = el('button', { className: 'btn-mini is-yes', attrs: { type: 'button' }, text: 'أيوه، علّمها' });
+  const confirmNo = el('button', { className: 'btn-mini', attrs: { type: 'button' }, text: 'لسه' });
+  const confirmRow = el('div', { className: 'confirm', attrs: { hidden: true } }, [
+    confirmText, el('div', { className: 'confirm-actions' }, [confirmYes, confirmNo])
+  ]);
+  confirmYes.addEventListener('click', () => {
+    if (!ctx.store.isPosted(item.id)) {
+      ctx.store.togglePosted(item.id);
+      card.setAttribute('data-posted', 'true');
+      chip.setAttribute('aria-pressed', 'true');
+      chip.innerHTML = ICONS.check + 'تم النشر';
+      flag.hidden = false;
+      ctx.onPosted();
+    }
+    confirmRow.hidden = true;
+    toast('اتعلمت كمرفوعة على ' + platform.label);
+  });
+  confirmNo.addEventListener('click', () => { confirmRow.hidden = true; });
+
   const shareButton = el('button', {
     className: 'btn btn-primary',
     attrs: { type: 'button' },
@@ -112,8 +140,13 @@ export function buildCard(item, ctx) {
     shareButton.disabled = false;
     shareButton.innerHTML = label;
 
-    if (result.mode === 'shared') toast('الشيت اتفتح، والكابشن متنسخ. الصقه وضيف سطرك.');
-    else if (result.mode === 'downloaded') toast('مشاركة الملفات مش متاحة هنا، نزّلنا الفيديو والكابشن متنسخ.', 'warn');
+    if (result.mode === 'shared') {
+      toast('الشيت اتفتح، والكابشن متنسخ. الصقه وضيف سطرك.');
+      if (!ctx.store.isPosted(item.id)) confirmRow.hidden = false;
+    } else if (result.mode === 'downloaded') {
+      toast('مشاركة الملفات مش متاحة هنا، نزّلنا الفيديو والكابشن متنسخ.', 'warn');
+      if (!ctx.store.isPosted(item.id)) confirmRow.hidden = false;
+    }
     else if (result.mode === 'copied') toast('الكابشن اتنسخ. نزّل الفيديو من الزرار تحت.', 'warn');
     else if (result.mode === 'failed') toast('مش قادر أنسخ ولا أبعت. جرّب زرار «نسخ الكابشن» تحت.', 'warn');
   });
@@ -197,6 +230,7 @@ export function buildCard(item, ctx) {
 
   card.appendChild(el('div', { className: 'actions' }, [
     shareButton,
+    confirmRow,
     el('p', { className: 'btn-note', text: 'بيفتح شيت المشاركة في تليفونك، الفيديو رايح معاه، والكابشن متنسخ قبله.' }),
     grid,
     el('div', { className: 'note' }, [noteToggle, noteField])
