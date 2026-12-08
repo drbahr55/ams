@@ -20,13 +20,16 @@
         download: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v10.2"/><path d="m7.8 9.8 4.2 4.2 4.2-4.2"/><path d="M4.5 17.2v1.3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-1.3"/></svg>',
         share: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15.5V3.8"/><path d="m7.8 8 4.2-4.2L16.2 8"/><path d="M5.5 13.6v5.1a1.8 1.8 0 0 0 1.8 1.8h9.4a1.8 1.8 0 0 0 1.8-1.8v-5.1"/></svg>',
         tiktok: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3.4v10.9a3.6 3.6 0 1 1-3-3.5"/><path d="M14 5.6c.6 1.9 2.2 3.2 4.2 3.4"/></svg>',
-        facebook: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M13.6 21v-8h2.7l.4-3.1h-3.1V7.9c0-.9.25-1.5 1.55-1.5H17V3.6c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.1H7.5V13h2.8v8h3.3Z"/></svg>'
+        facebook: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M13.6 21v-8h2.7l.4-3.1h-3.1V7.9c0-.9.25-1.5 1.55-1.5H17V3.6c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.1H7.5V13h2.8v8h3.3Z"/></svg>',
+        youtube: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M21.6 7.2a2.5 2.5 0 0 0-1.76-1.77C18.25 5 12 5 12 5s-6.25 0-7.84.43A2.5 2.5 0 0 0 2.4 7.2 26.2 26.2 0 0 0 2 12a26.2 26.2 0 0 0 .4 4.8 2.5 2.5 0 0 0 1.76 1.77C5.75 19 12 19 12 19s6.25 0 7.84-.43a2.5 2.5 0 0 0 1.76-1.77A26.2 26.2 0 0 0 22 12a26.2 26.2 0 0 0-.4-4.8ZM10 15.1V8.9l5.2 3.1-5.2 3.1Z"/></svg>'
     };
 
     var PLATFORMS = {
         tiktok: { label: 'تيك توك', action: 'افتح تيك توك', url: 'https://www.tiktok.com/upload', icon: 'tiktok' },
-        facebook: { label: 'فيسبوك', action: 'افتح فيسبوك', url: 'https://www.facebook.com/reels/create/', icon: 'facebook' }
+        facebook: { label: 'فيسبوك', action: 'افتح فيسبوك', url: 'https://www.facebook.com/reels/create/', icon: 'facebook' },
+        youtube: { label: 'يوتيوب', action: 'افتح يوتيوب', url: 'https://www.youtube.com/upload', icon: 'youtube' }
     };
+    var PLATFORM_KEYS = ['tiktok', 'facebook', 'youtube'];
 
     function store(key, fallback) {
         try {
@@ -47,9 +50,11 @@
 
     var platform = store('aq.platform', 'tiktok');
     if (!PLATFORMS[platform]) platform = 'tiktok';
-    var posted = store('aq.posted', { tiktok: [], facebook: [] });
-    if (!posted || !posted.tiktok) posted = { tiktok: [], facebook: [] };
-    if (!posted.facebook) posted.facebook = [];
+    var posted = store('aq.posted', {});
+    if (!posted || typeof posted !== 'object') posted = {};
+    PLATFORM_KEYS.forEach(function (key) {
+        if (!Array.isArray(posted[key])) posted[key] = [];
+    });
 
     var series = (DATA.series || []).slice().sort(function (a, b) { return b.order - a.order; });
     var extras = (DATA.extras || []).slice().sort(function (a, b) { return b.order - a.order; });
@@ -153,9 +158,9 @@
     }
 
     function renderTabs() {
-        ['tiktok', 'facebook'].forEach(function (key) {
+        PLATFORM_KEYS.forEach(function (key) {
             var button = document.getElementById('tab-' + key);
-            button.setAttribute('aria-selected', key === platform ? 'true' : 'false');
+            if (button) button.setAttribute('aria-selected', key === platform ? 'true' : 'false');
         });
     }
 
@@ -239,6 +244,23 @@
 
         var actions = el('div', 'actions');
 
+        if (platform === 'youtube') {
+            var yt = el('div', 'yt-title');
+            yt.appendChild(el('span', 'yt-label', 'عنوان الفيديو'));
+            yt.appendChild(el('p', 'yt-value', item.title));
+            var titleBtn = el('button', 'btn-sub');
+            titleBtn.type = 'button';
+            titleBtn.innerHTML = ICONS.copy + 'نسخ العنوان';
+            titleBtn.addEventListener('click', function () {
+                copyText(item.title).then(function (ok) {
+                    titleBtn.innerHTML = ok ? ICONS.check + 'اتنسخ' : ICONS.copy + 'مش قادر أنسخ';
+                    setTimeout(function () { titleBtn.innerHTML = ICONS.copy + 'نسخ العنوان'; }, 2200);
+                });
+            });
+            yt.appendChild(titleBtn);
+            actions.appendChild(yt);
+        }
+
         var shareBtn = el('button', 'btn btn-primary');
         shareBtn.type = 'button';
         shareBtn.innerHTML = ICONS.share + 'مشاركة الفيديو';
@@ -290,11 +312,12 @@
 
         var copyBtn = el('button', 'btn-sub');
         copyBtn.type = 'button';
-        copyBtn.innerHTML = ICONS.copy + 'نسخ الكابشن';
+        var copyLabel = platform === 'youtube' ? 'نسخ الوصف' : 'نسخ الكابشن';
+        copyBtn.innerHTML = ICONS.copy + copyLabel;
         copyBtn.addEventListener('click', function () {
             copyText(captionWithNote(item)).then(function (ok) {
                 copyBtn.innerHTML = ok ? ICONS.check + 'تم النسخ' : ICONS.copy + 'مش قادر أنسخ';
-                setTimeout(function () { copyBtn.innerHTML = ICONS.copy + 'نسخ الكابشن'; }, 2200);
+                setTimeout(function () { copyBtn.innerHTML = ICONS.copy + copyLabel; }, 2200);
             });
         });
         sub.appendChild(copyBtn);
@@ -337,7 +360,7 @@
                     flash('المشاركة المباشرة مش متاحة هنا، والكابشن اتنسخ. لو الفيديو مانزلش لوحده، اضغط «تحميل الفيديو» تحت.', 'warn');
                     return null;
                 }
-                return navigator.share({ files: [file], text: text }).then(function () {
+                return navigator.share({ files: [file], text: text, title: item.title }).then(function () {
                     flash('الشيت اتفتح والكابشن متنسخ، الصقه وضيف سطرك.', 'ok');
                 }).catch(function (err) {
                     if (err && err.name === 'AbortError') return;
@@ -379,8 +402,10 @@
         }
     }
 
-    ['tiktok', 'facebook'].forEach(function (key) {
-        document.getElementById('tab-' + key).addEventListener('click', function () {
+    ['tiktok', 'facebook', 'youtube'].forEach(function (key) {
+        var tabButton = document.getElementById('tab-' + key);
+        if (!tabButton) return;
+        tabButton.addEventListener('click', function () {
             platform = key;
             save('aq.platform', platform);
             render();
