@@ -79,9 +79,14 @@ body { background: #070b0c; }
     border: 1px solid var(--line);
     border-radius: 999px;
     background: rgba(10, 18, 20, 0.9);
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
 }
+.hd-tabs::-webkit-scrollbar { display: none; }
 .hd-tabs button {
-    flex: 1;
+    flex: 1 0 auto;
+    white-space: nowrap;
     display: inline-flex;
     align-items: center;
     justify-content: center;

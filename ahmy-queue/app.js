@@ -21,15 +21,17 @@
         share: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15.5V3.8"/><path d="m7.8 8 4.2-4.2L16.2 8"/><path d="M5.5 13.6v5.1a1.8 1.8 0 0 0 1.8 1.8h9.4a1.8 1.8 0 0 0 1.8-1.8v-5.1"/></svg>',
         tiktok: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3.4v10.9a3.6 3.6 0 1 1-3-3.5"/><path d="M14 5.6c.6 1.9 2.2 3.2 4.2 3.4"/></svg>',
         facebook: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M13.6 21v-8h2.7l.4-3.1h-3.1V7.9c0-.9.25-1.5 1.55-1.5H17V3.6c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2.1H7.5V13h2.8v8h3.3Z"/></svg>',
-        youtube: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M21.6 7.2a2.5 2.5 0 0 0-1.76-1.77C18.25 5 12 5 12 5s-6.25 0-7.84.43A2.5 2.5 0 0 0 2.4 7.2 26.2 26.2 0 0 0 2 12a26.2 26.2 0 0 0 .4 4.8 2.5 2.5 0 0 0 1.76 1.77C5.75 19 12 19 12 19s6.25 0 7.84-.43a2.5 2.5 0 0 0 1.76-1.77A26.2 26.2 0 0 0 22 12a26.2 26.2 0 0 0-.4-4.8ZM10 15.1V8.9l5.2 3.1-5.2 3.1Z"/></svg>'
+        youtube: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M21.6 7.2a2.5 2.5 0 0 0-1.76-1.77C18.25 5 12 5 12 5s-6.25 0-7.84.43A2.5 2.5 0 0 0 2.4 7.2 26.2 26.2 0 0 0 2 12a26.2 26.2 0 0 0 .4 4.8 2.5 2.5 0 0 0 1.76 1.77C5.75 19 12 19 12 19s6.25 0 7.84-.43a2.5 2.5 0 0 0 1.76-1.77A26.2 26.2 0 0 0 22 12a26.2 26.2 0 0 0-.4-4.8ZM10 15.1V8.9l5.2 3.1-5.2 3.1Z"/></svg>',
+        instagram: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.2" y="3.2" width="17.6" height="17.6" rx="5.2"/><circle cx="12" cy="12" r="4.1"/><circle cx="17.1" cy="6.9" r="1.05" fill="currentColor" stroke="none"/></svg>'
     };
 
     var PLATFORMS = {
         tiktok: { label: 'تيك توك', action: 'افتح تيك توك', url: 'https://www.tiktok.com/upload', icon: 'tiktok' },
         facebook: { label: 'فيسبوك', action: 'افتح فيسبوك', url: 'https://www.facebook.com/reels/create/', icon: 'facebook' },
-        youtube: { label: 'يوتيوب', action: 'افتح يوتيوب', url: 'https://www.youtube.com/upload', icon: 'youtube' }
+        youtube: { label: 'يوتيوب', action: 'افتح يوتيوب', url: 'https://www.youtube.com/upload', icon: 'youtube' },
+        instagram: { label: 'إنستجرام', action: 'افتح إنستجرام', url: 'https://www.instagram.com/create/select/', icon: 'instagram' }
     };
-    var PLATFORM_KEYS = ['tiktok', 'facebook', 'youtube'];
+    var PLATFORM_KEYS = ['tiktok', 'facebook', 'youtube', 'instagram'];
 
     function store(key, fallback) {
         try {
@@ -402,7 +404,7 @@
         }
     }
 
-    ['tiktok', 'facebook', 'youtube'].forEach(function (key) {
+    ['tiktok', 'facebook', 'youtube', 'instagram'].forEach(function (key) {
         var tabButton = document.getElementById('tab-' + key);
         if (!tabButton) return;
         tabButton.addEventListener('click', function () {
