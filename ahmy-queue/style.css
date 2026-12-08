@@ -245,15 +245,11 @@ button { font-family: inherit; }
 
 .series-tabs {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 6px;
   margin-top: 14px;
-  overflow-x: auto;
-  padding-bottom: 4px;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
 }
-.series-tabs::-webkit-scrollbar { display: none; }
 .series-tabs[hidden] { display: none; }
 .series-tab {
   flex: 0 0 auto;
