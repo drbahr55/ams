@@ -243,6 +243,48 @@ button { font-family: inherit; }
 .tab[aria-selected="true"] svg { opacity: 1; }
 .tab:active { transform: scale(0.97); }
 
+.series-tabs {
+  display: flex;
+  gap: 6px;
+  margin-top: 14px;
+}
+.series-tabs[hidden] { display: none; }
+.series-tab {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 180ms, color 180ms, border-color 180ms;
+}
+.series-tab[aria-selected="true"] {
+  border-color: rgba(53, 214, 178, 0.45);
+  background: rgba(53, 214, 178, 0.12);
+  color: var(--accent);
+}
+.series-tab .count { opacity: 0.65; font-weight: 400; }
+
+.empty {
+  margin-top: 16px;
+  padding: 26px 18px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-lg);
+  background: rgba(255, 255, 255, 0.02);
+  text-align: center;
+}
+.empty-title { font-size: 15px; font-weight: 700; color: var(--ink); }
+.empty-text { margin-top: 6px; font-size: 12.5px; line-height: 1.7; color: var(--ink-3); }
+
 /* ===== القايمة ===== */
 .main { padding: 0 12px; }
 
@@ -642,3 +684,6 @@ button { font-family: inherit; }
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ===== عناصر مخفية ===== */
+[hidden] { display: none !important; }

@@ -6,7 +6,10 @@ const REQUIRED = ['id', 'title', 'video', 'caption', 'file'];
  * @returns {{ok: object[], broken: Array<{item: object, missing: string[]}>}}
  */
 export function validateQueue(data) {
-  const items = [].concat(data.series || [], data.extras || []);
+  const items = [];
+  (data.series || []).forEach((series) => {
+    items.push(...(series.episodes || []), ...(series.extras || []));
+  });
   const ok = [];
   const broken = [];
   items.forEach((item) => {
