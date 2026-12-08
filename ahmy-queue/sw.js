@@ -1,14 +1,14 @@
 /* كاش بسيط: الشبكة الأول للصفحة والكود، والكاش الأول للفيديو والصور والخطوط. */
-const VERSION = 'aq-v11';
+const VERSION = 'aq-v12';
 const SHELL = [
   './',
-  'style.css?v=11',
-  'app.js?v=11',
-  'js/ui.js?v=11',
-  'js/store.js?v=11',
-  'js/platforms.js?v=11',
-  'js/share.js?v=11',
-  'js/cards.js?v=11',
+  'style.css?v=12',
+  'app.js?v=12',
+  'js/ui.js?v=12',
+  'js/store.js?v=12',
+  'js/platforms.js?v=12',
+  'js/share.js?v=12',
+  'js/cards.js?v=12',
   'data.json',
   'js/validate.js',
   'manifest.json',

@@ -4,11 +4,11 @@
  * كل سلسلة ليها قايمتها وحالتها، والمنصات مشتركة بينهم.
  */
 
-import { loadQueue } from './js/data.js?v=11';
-import { PLATFORMS, PLATFORM_KEYS, progressText } from './js/platforms.js?v=11';
-import { createStore } from './js/store.js?v=11';
-import { buildCard } from './js/cards.js?v=11';
-import { preload } from './js/share.js?v=11';
+import { loadQueue } from './js/data.js?v=12';
+import { PLATFORMS, PLATFORM_KEYS, progressText } from './js/platforms.js?v=12';
+import { createStore } from './js/store.js?v=12';
+import { buildCard } from './js/cards.js?v=12';
+import { preload } from './js/share.js?v=12';
 import { validateQueue } from './js/validate.js';
 import { el, ar, onIdle, countdownText, ICONS } from './js/ui.js';
 
