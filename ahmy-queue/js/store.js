@@ -83,6 +83,18 @@ export function createStore(platformKeys, tabIds = []) {
     saveTimer = setTimeout(flush, 250);
   }
 
+  /** يعلّم أو يشيل علامة منصة معيّنة لحلقة معيّنة. */
+  function toggleOn(key, id) {
+    if (platformKeys.indexOf(key) === -1) return false;
+    const list = (state.posted[key] || []).slice();
+    const at = list.indexOf(id);
+    if (at === -1) list.push(id);
+    else list.splice(at, 1);
+    state.posted[key] = list;
+    flush();
+    return at === -1;
+  }
+
   return {
     get platform() {
       return state.platform;
@@ -106,14 +118,9 @@ export function createStore(platformKeys, tabIds = []) {
     postedOn(key, id) {
       return (state.posted[key] || []).indexOf(id) !== -1;
     },
+    toggleOn,
     togglePosted(id) {
-      const list = (state.posted[state.platform] || []).slice();
-      const at = list.indexOf(id);
-      if (at === -1) list.push(id);
-      else list.splice(at, 1);
-      state.posted[state.platform] = list;
-      flush();
-      return at === -1;
+      return toggleOn(state.platform, id);
     },
     postedCount() {
       return (state.posted[state.platform] || []).length;

@@ -1,7 +1,7 @@
 /** كارت الحلقة: الفيديو والكابشن وأزرار النشر. */
 
 import { ICONS, el, copy, toast, ar } from './ui.js';
-import { PLATFORMS, copyLabel } from './platforms.js';
+import { PLATFORMS, PUBLISH_KEYS, copyLabel } from './platforms.js';
 import { shareItem, captionFor } from './share.js';
 
 /** مسار صورة الغلاف من مسار الفيديو. */
@@ -32,7 +32,7 @@ function flashButton(button, html, ms = 2200) {
  */
 export function buildCard(item, ctx) {
   const platform = PLATFORMS[ctx.store.platform];
-  const posted = ctx.store.isPosted(item.id);
+  const posted = PUBLISH_KEYS.every((key) => ctx.store.postedOn(key, item.id));
   const card = el('article', { className: 'card', attrs: { 'data-posted': posted ? 'true' : 'false', 'data-id': item.id } });
 
   const poster = el('a', {
@@ -57,35 +57,70 @@ export function buildCard(item, ctx) {
     hookToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
   });
 
-  const chip = el('button', {
-    className: 'chip',
-    attrs: { type: 'button', 'aria-pressed': posted ? 'true' : 'false' },
-    html: (posted ? ICONS.check : '') + (posted ? 'تم النشر' : 'جديد')
-  });
-  chip.addEventListener('click', () => {
-    const next = ctx.store.togglePosted(item.id);
-    card.setAttribute('data-posted', next ? 'true' : 'false');
-    chip.setAttribute('aria-pressed', next ? 'true' : 'false');
-    chip.innerHTML = next ? ICONS.check + 'تم النشر' : 'جديد';
-    flag.hidden = !next;
-    ctx.onPosted();
-  });
-
   const flag = el('p', { className: 'card-flag', attrs: { hidden: !posted } }, [
     el('span', { html: ICONS.check }),
-    el('span', { text: 'اترفعت على ' + platform.label })
+    el('span', { text: 'خلصت على المنصات الأربعة' })
   ]);
+
+  /* ===== علامة كل منصة على الكارت ===== */
+  const pubButtons = [];
+  const pubsRow = el('div', { className: 'pubs-row' });
+  PUBLISH_KEYS.forEach((key) => {
+    const info = PLATFORMS[key];
+    const button = el('button', {
+      className: 'pub',
+      attrs: { type: 'button', 'aria-pressed': 'false', 'data-key': key },
+      html: info.icon + '<span class="pub-name">' + info.label + '</span>'
+    });
+    button.addEventListener('click', () => {
+      const wasDone = doneEverywhere();
+      const on = ctx.store.toggleOn(key, item.id);
+      button.setAttribute('aria-pressed', on ? 'true' : 'false');
+      const nowDone = doneEverywhere();
+      card.setAttribute('data-posted', nowDone ? 'true' : 'false');
+      flag.hidden = !nowDone;
+      if (nowDone && !wasDone) {
+        toast('خلصت الحلقة، نزلت لقسم «منشور»', 'ok');
+        ctx.onPosted({ finished: item.id });
+      } else if (!nowDone && wasDone) {
+        ctx.onPosted({ finished: null });
+      } else {
+        ctx.onProgress();
+      }
+    });
+    pubButtons.push(button);
+    pubsRow.appendChild(button);
+  });
+
+  function doneEverywhere() {
+    return PUBLISH_KEYS.every((key) => ctx.store.postedOn(key, item.id));
+  }
+
+  /** يزامن علامات المنصات مع الحالة المحفوظة. */
+  function syncPubs() {
+    pubButtons.forEach((button) => {
+      const on = ctx.store.postedOn(button.dataset.key, item.id);
+      button.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    const done = doneEverywhere();
+    card.setAttribute('data-posted', done ? 'true' : 'false');
+    flag.hidden = !done;
+  }
 
   const body = el('div', { className: 'card-body' }, [
     el('p', { className: 'card-eyebrow', text: item.label || '' }),
     el('h2', { className: 'card-title', text: item.title || '' }),
     item.slot ? el('p', { className: 'card-slot', html: ICONS.clock + '<span>' + item.slot + '</span>' }) : null,
     el('p', { className: 'card-hook', text: hookLine(item.caption) }),
-    el('div', { className: 'card-meta' }, [chip, hookToggle])
+    el('div', { className: 'card-meta' }, [hookToggle])
   ]);
 
   card.appendChild(flag);
   card.appendChild(el('div', { className: 'card-head' }, [poster, body]));
+  card.appendChild(el('div', { className: 'pubs' }, [
+    el('p', { className: 'pubs-label', text: 'نزلت على' }),
+    pubsRow
+  ]));
   card.appendChild(captionPanel);
 
   if (platform.isVideo) {
@@ -111,29 +146,26 @@ export function buildCard(item, ctx) {
     confirmText, el('div', { className: 'confirm-actions' }, [confirmYes, confirmNo])
   ]);
   confirmYes.addEventListener('click', () => {
-    if (!ctx.store.isPosted(item.id)) {
-      ctx.store.togglePosted(item.id);
-      card.setAttribute('data-posted', 'true');
-      chip.setAttribute('aria-pressed', 'true');
-      chip.innerHTML = ICONS.check + 'تم النشر';
-      flag.hidden = false;
-      ctx.onPosted();
-    }
+    const wasDone = doneEverywhere();
+    if (!ctx.store.postedOn(platform.key, item.id)) ctx.store.toggleOn(platform.key, item.id);
+    syncPubs();
     confirmRow.hidden = true;
+    const nowDone = doneEverywhere();
+    if (nowDone && !wasDone) {
+      toast('خلصت الحلقة على المنصات الأربعة', 'ok');
+      ctx.onPosted({ finished: item.id });
+      return;
+    }
     toast('اتعلمت كمرفوعة على ' + platform.label, 'ok', {
       label: 'تراجع',
       onClick: () => {
-        if (ctx.store.isPosted(item.id)) {
-          ctx.store.togglePosted(item.id);
-          card.setAttribute('data-posted', 'false');
-          chip.setAttribute('aria-pressed', 'false');
-          chip.innerHTML = 'جديد';
-          flag.hidden = true;
-          ctx.onPosted();
-        }
+        ctx.store.toggleOn(platform.key, item.id);
+        syncPubs();
+        ctx.onProgress();
         toast('شيلنا العلامة');
       }
     });
+    ctx.onProgress();
   });
   confirmNo.addEventListener('click', () => { confirmRow.hidden = true; });
 
@@ -249,6 +281,7 @@ export function buildCard(item, ctx) {
     el('div', { className: 'note' }, [noteToggle, noteField])
   ]));
 
+  syncPubs();
   ctx.watchPreload(card, item);
   return card;
 }

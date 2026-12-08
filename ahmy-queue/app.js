@@ -4,18 +4,18 @@
  * الحلقات متجمّعة بالتبويبات حسب الموضوع، والمنصات مشتركة بينهم.
  */
 
-import { loadQueue } from './js/data.js?v=16';
-import { PLATFORMS, PLATFORM_KEYS, progressText } from './js/platforms.js?v=16';
-import { createStore } from './js/store.js?v=16';
-import { buildCard } from './js/cards.js?v=16';
-import { preload } from './js/share.js?v=16';
+import { loadQueue } from './js/data.js?v=17';
+import { PLATFORMS, PLATFORM_KEYS, PUBLISH_KEYS, progressText } from './js/platforms.js?v=17';
+import { createStore } from './js/store.js?v=17';
+import { buildCard } from './js/cards.js?v=17';
+import { preload } from './js/share.js?v=17';
 import { validateQueue } from './js/validate.js';
 import { el, ar, onIdle, countdownText, ICONS, toast } from './js/ui.js';
 
-const BUILD = 16;
-const BUILD_DATE = new Date('2026-12-08T12:00:00+02:00');
+const BUILD = 17;
+const BUILD_DATE = new Date('2026-12-08T22:00:00+02:00');
 const SLOT_HOUR = 21;
-const DONE_PLATFORMS = ['facebook', 'tiktok', 'youtube'];
+const DONE_PLATFORMS = PUBLISH_KEYS;
 const ALL_TAB = { id: 'all', name: 'كل الحلقات', short: 'الكل' };
 
 const nodes = {
@@ -255,7 +255,7 @@ async function main() {
       ])
     ]);
     groupItems.forEach((item) => {
-      block.appendChild(buildCard(item, { store, onPosted: refresh, watchPreload }));
+      block.appendChild(buildCard(item, { store, onPosted: refresh, onProgress: renderProgress, watchPreload }));
     });
     return block;
   }
@@ -288,7 +288,7 @@ async function main() {
       nodes.list.appendChild(groupBlock(group.name, countLabel(pending.length, EPISODE_WORDS) + ' جاهزة', pending));
     }
     if (done.length) {
-      nodes.list.appendChild(groupBlock('نزلت على كل المنصات', countLabel(done.length, EPISODE_WORDS), done, 'group-done'));
+      nodes.list.appendChild(groupBlock('منشور', countLabel(done.length, EPISODE_WORDS) + ' خلصت على المنصات الأربعة', done, 'group-done'));
     }
 
     const firstPoster = nodes.list.querySelector('.card img');
@@ -306,12 +306,35 @@ async function main() {
     renderNext();
   }
 
-  /** بعد أي تعليم كمرفوع: نحدّث العدّاد ونعيد ترتيب القايمة من غير ما نفقد مكانه في الصفحة. */
-  function refresh() {
+  /**
+   * بعد أي تعليم: نحدّث العدّاد ونعيد الترتيب من غير ما نفقد مكاننا في الصفحة.
+   * لو الحلقة خلصت على الأربعة، نطلّع اللي بعدها فوق ونلمّح عليه.
+   */
+  function refresh(opts = {}) {
     const y = window.scrollY;
     renderProgress();
-    renderList();
     renderGroupTabs();
+    renderList();
+
+    if (opts.finished) {
+      const nextCard = nodes.list.querySelector('.group:not(.group-done) .card');
+      const anchor = nodes.list.querySelector('.group:not(.group-done)') || nodes.list;
+      if (nextCard) {
+        nextCard.classList.add('is-next');
+        setTimeout(() => nextCard.classList.remove('is-next'), 1600);
+      }
+      // بنستنى الرسم يخلص عشان نقيس مكان القسم صح، وبعدين نطلّع اللي بعده فوق.
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          const bar = document.getElementById('bar');
+          const offset = (bar ? bar.getBoundingClientRect().height : 0) + 8;
+          const top = anchor.getBoundingClientRect().top + window.scrollY - offset;
+          window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+        });
+      });
+      return;
+    }
+
     window.scrollTo(0, y);
   }
 

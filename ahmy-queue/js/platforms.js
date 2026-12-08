@@ -19,6 +19,9 @@ export const PLATFORMS = {
 
 export const PLATFORM_KEYS = ['tiktok', 'facebook', 'youtube', 'instagram', 'whatsapp'];
 
+/** الأربع منصات اللي لازم الحلقة تنزل عليهم كلهم عشان تتحسب «منشورة» وتنزل تحت. */
+export const PUBLISH_KEYS = ['facebook', 'tiktok', 'youtube', 'instagram'];
+
 /** سطر التقدم حسب المنصة المفتوحة. */
 export function progressText(key, done, total) {
   const label = key === 'whatsapp' ? 'حالة واتساب' : PLATFORMS[key].label;
