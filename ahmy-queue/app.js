@@ -9,8 +9,8 @@ import { PLATFORMS, PLATFORM_KEYS, PUBLISH_KEYS, progressText } from './js/platf
 import { createStore } from './js/store.js?v=17';
 import { buildCard } from './js/cards.js?v=17';
 import { preload } from './js/share.js?v=17';
-import { validateQueue } from './js/validate.js';
-import { el, ar, onIdle, countdownText, ICONS, toast } from './js/ui.js';
+import { validateQueue } from './js/validate.js?v=17';
+import { el, ar, onIdle, countdownText, ICONS, toast } from './js/ui.js?v=17';
 
 const BUILD = 17;
 const BUILD_DATE = new Date('2026-12-08T22:00:00+02:00');

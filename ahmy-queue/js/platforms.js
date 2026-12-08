@@ -1,6 +1,6 @@
 /** المنصات اللي بيتبعت عليها، وكل واحدة ليها حالة نشر لوحدها. */
 
-import { ICONS, ar } from './ui.js';
+import { ICONS, ar } from './ui.js?v=17';
 
 export const PLATFORMS = {
   tiktok: { key: 'tiktok', label: 'تيك توك', action: 'افتح تيك توك', url: 'https://www.tiktok.com/upload', icon: ICONS.tiktok },

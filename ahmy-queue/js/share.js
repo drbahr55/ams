@@ -3,7 +3,7 @@
  * لو المتصفح مش بيدعم مشاركة الملفات، بننزّل الفيديو وبننسخ الكابشن.
  */
 
-import { copy, saveBlob } from './ui.js';
+import { copy, saveBlob } from './ui.js?v=17';
 
 const MAX_CACHE = 3;
 /** @type {Map<string, {promise: Promise<File>, file: File|null}>} */
