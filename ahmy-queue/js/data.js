@@ -29,11 +29,16 @@ function toISO(date) {
   return date.toISOString().slice(0, 10);
 }
 
-/** نص الميعاد اللي بيظهر على الكارت: «الثلاثاء ٨ ديسمبر، ٩ بالليل». */
-export function slotText(iso) {
+/** نص الميعاد اللي بيظهر على الكارت: «الثلاثاء ٨ ديسمبر، ٩ بالليل» أو «النهاردة ١٠ بالليل». */
+export function slotText(iso, hour) {
   const date = parseISO(iso);
   if (!date) return '';
-  return WEEKDAYS[date.getUTCDay()] + ' ' + arabicNum(date.getUTCDate()) + ' ' + MONTHS[date.getUTCMonth()] + '، ٩ بالليل';
+  const slotHour = hour == null || hour === '' ? 21 : Number(hour);
+  const hourLabel = arabicNum(slotHour > 12 ? slotHour - 12 : slotHour) + ' بالليل';
+  const now = new Date();
+  const sameDay = iso === toISO(now);
+  if (sameDay) return 'النهاردة ' + hourLabel;
+  return WEEKDAYS[date.getUTCDay()] + ' ' + arabicNum(date.getUTCDate()) + ' ' + MONTHS[date.getUTCMonth()] + '، ' + hourLabel;
 }
 
 /**
@@ -49,14 +54,16 @@ export function normalizeQueue(data) {
     if (!base) base = lastDate ? addDays(lastDate, 1) : parseISO(FALLBACK_START);
 
     (series.episodes || []).forEach((item, index) => {
-      const date = addDays(base, index * step);
+      const planned = addDays(base, index * step);
+      const explicit = item.dateISO ? parseISO(item.dateISO) : null;
+      const date = explicit || planned;
       counter += 1;
       item.dateISO = toISO(date);
       item.order = counter;
       item.label = 'حلقة ' + arabicNum(counter);
-      item.slot = slotText(item.dateISO);
+      item.slot = slotText(item.dateISO, item.slotHour);
       if (Number(item.seconds) > 0) item.length = arabicNum(Math.round(Number(item.seconds))) + ' ثانية';
-      lastDate = date;
+      lastDate = planned;
     });
 
     (series.extras || []).forEach((item) => {
