@@ -237,7 +237,7 @@ async function main() {
     const sameDay = upcoming.at.toDateString() === now.toDateString();
     const slotH = upcoming.item.slotHour == null ? SLOT_HOUR : upcoming.item.slotHour;
     const slotLabel = upcoming.item.slot || (ar(slotH) + ' بالليل');
-    const when = sameDay ? ('النهاردة ' + slotLabel) : slotLabel;
+    const when = sameDay && slotLabel.indexOf('النهاردة') !== 0 ? ('النهاردة ' + slotLabel) : slotLabel;
     nodes.next.innerHTML = '';
     nodes.next.appendChild(el('span', { className: 'next-ico', html: ICONS.calendar }));
     nodes.next.appendChild(el('div', { className: 'next-body' }, [
