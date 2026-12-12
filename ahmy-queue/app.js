@@ -218,7 +218,7 @@ async function main() {
   function slotTime(item) {
     if (!item.dateISO) return null;
     const date = new Date(item.dateISO + 'T00:00:00+02:00');
-    date.setHours(SLOT_HOUR, 0, 0, 0);
+    date.setHours(item.slotHour == null ? SLOT_HOUR : item.slotHour, 0, 0, 0);
     return date;
   }
 
@@ -235,7 +235,9 @@ async function main() {
       return;
     }
     const sameDay = upcoming.at.toDateString() === now.toDateString();
-    const when = sameDay ? 'النهاردة ٩ بالليل' : (upcoming.item.slot || '٩ بالليل');
+    const slotH = upcoming.item.slotHour == null ? SLOT_HOUR : upcoming.item.slotHour;
+    const slotLabel = upcoming.item.slot || (ar(slotH) + ' بالليل');
+    const when = sameDay ? ('النهاردة ' + slotLabel) : slotLabel;
     nodes.next.innerHTML = '';
     nodes.next.appendChild(el('span', { className: 'next-ico', html: ICONS.calendar }));
     nodes.next.appendChild(el('div', { className: 'next-body' }, [
