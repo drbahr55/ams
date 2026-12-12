@@ -4,7 +4,7 @@
  * الحلقات متجمّعة بالتبويبات حسب الموضوع، والمنصات مشتركة بينهم.
  */
 
-import { loadQueue } from './js/data.js?v=17';
+import { loadQueue } from './js/data.js?v=18';
 import { PLATFORMS, PLATFORM_KEYS, PUBLISH_KEYS, progressText } from './js/platforms.js?v=17';
 import { createStore } from './js/store.js?v=17';
 import { buildCard } from './js/cards.js?v=17';
