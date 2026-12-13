@@ -6,6 +6,7 @@ import { shareItem, captionFor } from './share.js?v=17';
 
 /** مسار صورة الغلاف من مسار الفيديو. */
 export function posterFor(item) {
+  if (item && item.poster) return item.poster;
   const name = (item.video || '').split('/').pop().replace(/\.mp4$/i, '');
   return 'assets/posters/' + name + '.jpg';
 }
