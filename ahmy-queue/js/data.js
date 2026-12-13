@@ -53,17 +53,28 @@ export function normalizeQueue(data) {
     let base = parseISO(series.startISO);
     if (!base) base = lastDate ? addDays(lastDate, 1) : parseISO(FALLBACK_START);
 
-    (series.episodes || []).forEach((item, index) => {
-      const planned = addDays(base, index * step);
+    // التاريخ بيتحسب على الحلقات اللي ليها فيديو فعلي بس، يوم ورا يوم من أول ليلة في السلسلة.
+    // الحلقة اللي لسه من غير فيديو مابتحجزش ليلة، فما بتزحلقش اللي بعدها.
+    // ولو الحلقة ليها dateISO صريح، الصريح بيكسب.
+    let published = 0;
+    (series.episodes || []).forEach((item) => {
+      const video = typeof item.video === 'string' ? item.video.trim() : '';
+      const hasVideo = video !== '' && video !== '#';
       const explicit = item.dateISO ? parseISO(item.dateISO) : null;
-      const date = explicit || planned;
+      let date = explicit || (hasVideo ? addDays(base, published * step) : null);
       counter += 1;
-      item.dateISO = toISO(date);
       item.order = counter;
       item.label = 'حلقة ' + arabicNum(counter);
-      item.slot = slotText(item.dateISO, item.slotHour);
+      if (date) {
+        item.dateISO = toISO(date);
+        item.slot = slotText(item.dateISO, item.slotHour);
+        if (!lastDate || date > lastDate) lastDate = date;
+      } else {
+        delete item.dateISO;
+        item.slot = '';
+      }
+      if (hasVideo) published += 1;
       if (Number(item.seconds) > 0) item.length = arabicNum(Math.round(Number(item.seconds))) + ' ثانية';
-      lastDate = planned;
     });
 
     (series.extras || []).forEach((item) => {
