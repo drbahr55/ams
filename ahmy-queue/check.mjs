@@ -77,7 +77,8 @@ for (const item of episodes) {
   }
 }
 
-const mediaFiles = fs.readdirSync(path.join(root, 'media')).filter((name) => name.endsWith('.mp4'));
+const mediaDir = path.join(root, 'media');
+const mediaFiles = fs.existsSync(mediaDir) ? fs.readdirSync(mediaDir).filter((name) => name.endsWith('.mp4')) : [];
 const usedFiles = new Set(episodes.map((item) => item.file));
 mediaFiles.forEach((name) => { if (!usedFiles.has(name)) fail('فيديو مش مستخدم في البيانات: ' + name); });
 
