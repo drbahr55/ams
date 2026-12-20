@@ -10,6 +10,21 @@ const root = path.dirname(new URL(import.meta.url).pathname);
 const problems = [];
 const notes = [];
 
+const isUrl = (value) => /^https?:\/\//i.test(String(value || ''));
+
+/** بيتأكد إن لينك الفيديو الخارجي بيرد بنجاح (بدل ما نتأكد إن الملف موجود محليًا). */
+async function remoteOk(url) {
+  try {
+    const head = await fetch(url, { method: 'HEAD' });
+    if (head.ok) return true;
+    const get = await fetch(url, { method: 'GET', headers: { Range: 'bytes=0-0' } });
+    return get.ok || get.status === 206;
+  } catch (error) {
+    return false;
+  }
+}
+
+
 function fail(message) { problems.push(message); }
 function ok(message) { notes.push(message); }
 
@@ -26,7 +41,7 @@ const seen = new Set();
 const episodes = [];
 series.forEach((s) => (s.episodes || []).forEach((e) => episodes.push(e)));
 
-episodes.forEach((item) => {
+for (const item of episodes) {
   const where = item.id || '(بدون معرّف)';
   ['id', 'title', 'seconds', 'video', 'file', 'caption', 'group'].forEach((key) => {
     if (!item[key]) fail(where + ': ناقص ' + key);
@@ -41,9 +56,17 @@ episodes.forEach((item) => {
   }
   if (item.title && item.title.includes('—')) fail(where + ': العنوان فيه شرطة طويلة');
 
-  const videoPath = path.join(root, item.video || '');
   const posterPath = path.join(root, 'assets/posters', (item.file || '').replace(/\.mp4$/i, '.jpg'));
-  if (!item.video || !fs.existsSync(videoPath)) { fail(where + ': الفيديو مش موجود (' + item.video + ')'); return; }
+  if (!item.video) { fail(where + ': ناقص video'); continue; }
+
+  if (isUrl(item.video)) {
+    if (!(await remoteOk(item.video))) { fail(where + ': لينك الفيديو مش بيرد (' + item.video + ')'); continue; }
+    if (!fs.existsSync(posterPath)) fail(where + ': البوستر مش موجود (' + path.basename(posterPath) + ')');
+    continue;
+  }
+
+  const videoPath = path.join(root, item.video);
+  if (!fs.existsSync(videoPath)) { fail(where + ': الفيديو مش موجود (' + item.video + ')'); continue; }
   if (!fs.existsSync(posterPath)) fail(where + ': البوستر مش موجود (' + path.basename(posterPath) + ')');
 
   try {
@@ -52,7 +75,7 @@ episodes.forEach((item) => {
   } catch (error) {
     fail(where + ': مقدرتش أقرأ مدة الفيديو');
   }
-});
+}
 
 const mediaFiles = fs.readdirSync(path.join(root, 'media')).filter((name) => name.endsWith('.mp4'));
 const usedFiles = new Set(episodes.map((item) => item.file));

@@ -2,7 +2,7 @@
 
 import { ICONS, el, copy, toast, ar } from './ui.js?v=17';
 import { PLATFORMS, PUBLISH_KEYS, copyLabel } from './platforms.js?v=17';
-import { shareItem, captionFor } from './share.js?v=17';
+import { shareItem, captionFor } from './share.js?v=18';
 
 /** مسار صورة الغلاف من مسار الفيديو. */
 export function posterFor(item) {

@@ -5,6 +5,34 @@
 
 import { copy, saveBlob } from './ui.js?v=17';
 
+/** هل الفيديو مستضاف بره الموقع؟ (زي GitHub Releases) */
+function isExternal(url) {
+  try {
+    return new URL(url, location.href).origin !== location.origin;
+  } catch (error) {
+    return false;
+  }
+}
+
+/**
+ * تنزيل مباشر من رابط خارجي.
+ * بنستخدم <a download> بدل fetch، لأن أصول الـRelease مش بتبعت CORS فمقدرناش نعمل Blob.
+ */
+function saveLink(url, name) {
+  try {
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = name || '';
+    link.rel = 'noopener';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+
 const MAX_CACHE = 3;
 /** @type {Map<string, {promise: Promise<File>, file: File|null}>} */
 const cache = new Map();
@@ -50,6 +78,7 @@ export function cachedFile(item) {
 
 /** بيجهز ملف الفيديو في الخلفية قبل ما يدوس مشاركة. */
 export function preload(item) {
+  if (isExternal(item.video)) return Promise.resolve(null);
   const existing = cache.get(item.id);
   if (existing) return existing.promise;
   trimCache();
@@ -86,6 +115,10 @@ async function openSheet(item, file, text) {
 export async function shareItem(item, note, hooks = {}) {
   const text = captionFor(item, note);
   const copied = await copy(text);
+  if (isExternal(item.video)) {
+    const saved = saveLink(item.video, item.file);
+    return { mode: saved ? 'downloaded' : (copied ? 'copied' : 'failed'), copied };
+  }
   const ready = cachedFile(item);
 
   if (canShareFiles(ready)) {
