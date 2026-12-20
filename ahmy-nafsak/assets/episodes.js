@@ -33,7 +33,7 @@
     var ph = e.poster
       ? '<img src="' + e.poster + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">'
       : '<span class="noposter"></span>';
-    return '<button class="ecard" data-ep="' + esc(e.id) + '" type="button">' +
+    return '<button class="ecard" id="ep-' + esc(e.id) + '" data-ep="' + esc(e.id) + '" type="button">' +
       '<span class="ecard-ph">' + ph + '<span class="ecard-dur">' + dur(e.seconds) + '</span></span>' +
       '<span class="ecard-b"><span class="ecard-t">' + esc(e.title) + '</span>' +
       '<span class="ecard-m">' + esc(e.groupName || e.series) + '</span></span></button>';
@@ -51,6 +51,7 @@
     count.textContent = shown + ' من ' + EPS.length + ' حلقة';
     empty.hidden = shown !== 0;
   }
+
 
   function applyChips(groups) {
     var html = '<button class="chip on" data-g="all" type="button">الكل</button>';
