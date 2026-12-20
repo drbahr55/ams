@@ -4,6 +4,18 @@
   var btn = document.getElementById('s-btn');
   var msg = document.getElementById('s-msg');
   var ENDPOINT = 'https://api.web3forms.com/submit';
+  var SHEET_ENDPOINT = 'https://script.google.com/macros/s/AKfycbyOFH_VEKzOnL2ltotAe9HJhlfc1prIVF-Mmca5WHD3S_PG6lNrVQmqYrBEzhigstuX/exec';
+
+  function saveToSheet(payload) {
+    try {
+      fetch(SHEET_ENDPOINT, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+    } catch (e) {}
+  }
   var ACCESS_KEY = 'f9039de5-bd63-4cc8-a4c8-47a0360ff835';
 
   function show(text, ok) {
@@ -23,6 +35,7 @@
 
     btn.disabled = true;
     btn.textContent = 'بنسجّل…';
+    saveToSheet({ name: name, email: email, phone: phone, city: city, page: location.href });
     fetch(ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
