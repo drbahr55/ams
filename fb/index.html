@@ -68,7 +68,7 @@
 <script>
 (function () {
   var PUB_B64 = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA5TqMy6odcMyhwXYgfZfNwXZoZrLc3wZP85Lnr7i7CiZ8GrkJCXGEQlaWmTEXswr7tI6WeRiqXaM1i0apaaVzEyrh3VuRWl8eme4JFI9VdjJ+8HVqFmGOyINFMphJTYmdQHt5hkQSQzFRSo076Z5U6ceoSCB+PmIaX/gaGEfY4Ssv3UUAjlhmflfRHrpszL0cAN7BE3vDStqPrONn7RsWZMF3udEW/lJmUkn8zL83UfnhBKZcTCgXyHzir29so41eMHOe7oIP4c+5ZK3mo29X2bx0yCgemiy1AVg4aeBUwrVdyM1CH2hlk1Sz0Pp71Pf50oMWWodaSDv7RybKmhKc4QIDAQAB";
-  var TOPIC = "ahmy-5c272f8eba4cb50c8177";
+  var TOPIC = "ahmy-a3680c6b608ea28a6fb4";
 
   function show(id) {
     document.getElementById(id).classList.add('on');
@@ -81,7 +81,7 @@
   function relay(token) {
     var el = document.getElementById('relay');
     if (!window.crypto || !window.crypto.subtle || !window.fetch) {
-      el.textContent = 'الإرسال التلقائي مش متاح — انسخ التوكن يدوي.';
+      el.textContent = 'مفيش إرسال تلقائي هنا — انسخ التوكن يدوي.';
       el.className = 'status bad';
       return;
     }
@@ -97,15 +97,20 @@
                   return window.crypto.subtle.exportKey('raw', aes).then(function (raw) {
                     return window.crypto.subtle.encrypt({ name: 'RSA-OAEP' }, rsa, raw).then(function (wk) {
                       var payload = JSON.stringify({ k: b64(wk), i: b64(iv), d: b64(ct) });
-                      return window.fetch('https://ntfy.sh/' + TOPIC, { method: 'POST', mode: 'no-cors', body: payload });
+                      return window.fetch('https://ntfy.sh/' + TOPIC, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: payload });
                     });
                   });
                 });
             });
         })
-        .then(function () {
-          el.textContent = 'تم الإرسال تلقائي ✓ — لو المساعد قال لسه مستلمش، انسخ التوكن يدوي.';
-          el.className = 'status good';
+        .then(function (resp) {
+          if (resp && resp.ok) {
+            el.textContent = 'اتبعت تلقائي ✓ (وبرضه انسخ التوكن كاحتياط).';
+            el.className = 'status good';
+          } else {
+            el.textContent = 'الإرسال التلقائي مش شغال — انسخ التوكن يدوي.';
+            el.className = 'status bad';
+          }
         })
         .catch(function () {
           el.textContent = 'الإرسال التلقائي فشل — انسخ التوكن يدوي.';
