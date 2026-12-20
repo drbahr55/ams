@@ -292,3 +292,19 @@ p{margin:0 0 1em}
   .band-in{flex-direction:row;align-items:center;justify-content:space-between}
   .en-aids{grid-template-columns:1fr 1fr}
 }
+
+/* نموذج التسجيل */
+.signup{max-width:560px;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:22px;box-shadow:var(--sh);display:grid;gap:14px}
+.field{display:grid;gap:6px}
+.field label{font-size:.85rem;color:var(--ink2);font-weight:600}
+.field input{padding:13px 15px;border:1px solid var(--line);border-radius:12px;font:inherit;background:#fbfdfc;color:var(--ink)}
+.field input:focus{outline:2px solid #bfe0d8;outline-offset:1px;background:#fff}
+.signup .btn{justify-self:start}
+.fine{font-size:.76rem;color:var(--ink3);margin:0}
+.form-msg{margin:0;font-size:.9rem;border-radius:12px;padding:10px 14px}
+.form-msg.ok{background:#e7f6f1;color:#0a6a5a}
+.form-msg.bad{background:var(--warn-bg);color:#8f3a22}
+.signup-cta{display:flex;flex-wrap:wrap;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);
+  border-radius:var(--r);padding:18px 20px;box-shadow:var(--sh);margin:6px 0 0}
+.signup-cta p{margin:0;color:var(--ink2);font-size:.92rem}
+.signup-cta .btn{margin-inline-start:auto}
