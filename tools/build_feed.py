@@ -109,7 +109,7 @@ def build():
         link = SITE + "episodes.html#ep-" + ep["id"]
         desc = short(ep.get("caption"))
         poster = poster_url(ep)
-        body = html.escape(desc)
+        body = html.escape(desc + "\n" + ep["video"] if ep.get("video") else desc)
         media = ('\n      <media:thumbnail url="%s" />' % poster) if poster else ""
         enclosure = ""
         if ep.get("video"):
