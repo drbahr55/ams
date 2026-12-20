@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""يبني فيد RSS للحلقات اللي نزلت خلاص (تاريخها وصل النهاردة أو قبله)."""
+import json, os, sys, html
+from datetime import datetime, timezone, timedelta
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA = os.path.join(ROOT, "ahmy-queue", "data.json")
+POSTERS = os.path.join(ROOT, "ahmy-queue", "assets", "posters")
+OUT = os.path.join(ROOT, "ahmy-nafsak", "feed.xml")
+
+SITE = "https://drbahr55.github.io/ams/ahmy-nafsak/"
+QUEUE = "https://drbahr55.github.io/ams/ahmy-queue/"
+CHANNEL_TITLE = "احمي نفسك — حلقات دكتور بحراوي"
+CHANNEL_DESC = "حلقة قصيرة كل يوم في الإسعافات الأولية وأعضاء الجسم، بمصادر طبية موثقة."
+
+
+def cairo_now():
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.now(ZoneInfo("Africa/Cairo"))
+    except Exception:
+        return datetime.now(timezone(timedelta(hours=2)))
+
+
+def cairo_offset(date_str):
+    """فرق القاهرة عن UTC في يوم معيّن (توقيت صيفي في مصر من آخر جمعة أبريل لآخر خميس أكتوبر)."""
+    try:
+        from zoneinfo import ZoneInfo
+        d = datetime.strptime(date_str, "%Y-%m-%d").replace(hour=21, tzinfo=ZoneInfo("Africa/Cairo"))
+        return d.utcoffset()
+    except Exception:
+        return timedelta(hours=2)
+
+
+def rfc822(date_str):
+    off = cairo_offset(date_str)
+    dt = datetime.strptime(date_str, "%Y-%m-%d").replace(hour=21, tzinfo=timezone(off))
+    return dt.strftime("%a, %d %b %Y %H:%M:%S %z")
+
+
+def short(caption, limit=320):
+    text = " ".join((caption or "").split())
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    return cut[: cut.rfind(" ")] + "…"
+
+
+def poster_url(ep):
+    stem = os.path.splitext(os.path.basename(ep.get("file") or ep.get("video") or ""))[0]
+    if stem and os.path.exists(os.path.join(POSTERS, stem + ".jpg")):
+        return SITE + "assets/posters/" + stem + ".jpg"
+    return ""
+
+
+def load_episodes():
+    with open(DATA, encoding="utf-8") as fh:
+        data = json.load(fh)
+    out = []
+    for series in data.get("series", []):
+        for ep in series.get("episodes", []):
+            if not ep.get("id") or not ep.get("dateISO"):
+                continue
+            out.append(ep)
+    return out
+
+
+def build():
+    today = cairo_now().strftime("%Y-%m-%d")
+    eps = [e for e in load_episodes() if e["dateISO"] <= today]
+    eps.sort(key=lambda e: (e["dateISO"], e.get("id")), reverse=True)
+
+    items = []
+    for ep in eps:
+        link = SITE + "episodes.html#ep-" + ep["id"]
+        desc = short(ep.get("caption"))
+        poster = poster_url(ep)
+        body = ('<![CDATA[<p>%s</p><p><a href="%s">اتفرج على الحلقة والتفاصيل على الموقع</a></p>%s]]>'
+                % (html.escape(desc), link,
+                   ('<p><img src="%s" alt=""></p>' % poster) if poster else ""))
+        media = ('\n      <media:thumbnail url="%s" />' % poster) if poster else ""
+        enclosure = ""
+        if ep.get("video"):
+            enclosure = '\n      <enclosure url="%s" type="video/mp4" length="0" />' % html.escape(ep["video"])
+        items.append("""    <item>
+      <title>%s</title>
+      <link>%s</link>
+      <guid isPermaLink="false">ahmy-nafsak-%s</guid>
+      <pubDate>%s</pubDate>
+      <description>%s</description>%s%s
+    </item>""" % (html.escape(ep["title"]), link, ep["id"], rfc822(ep["dateISO"]), body, enclosure, media))
+
+    now = cairo_now().strftime("%a, %d %b %Y %H:%M:%S %z")
+    xml = """<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
+  <channel>
+    <title>%s</title>
+    <link>%s</link>
+    <description>%s</description>
+    <language>ar</language>
+    <lastBuildDate>%s</lastBuildDate>
+    <atom:link href="%sfeed.xml" rel="self" type="application/rss+xml" />
+    <image>
+      <url>%sassets/og.png</url>
+      <title>%s</title>
+      <link>%s</link>
+    </image>
+%s
+  </channel>
+</rss>
+""" % (html.escape(CHANNEL_TITLE), SITE, html.escape(CHANNEL_DESC), now, SITE, SITE,
+       html.escape(CHANNEL_TITLE), SITE, "\n".join(items))
+
+    with open(OUT, "w", encoding="utf-8") as fh:
+        fh.write(xml)
+    print("feed: %d items -> %s" % (len(items), OUT))
+
+
+if __name__ == "__main__":
+    build()

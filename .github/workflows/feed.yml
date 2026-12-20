@@ -1,0 +1,33 @@
+name: تحديث فيد الحلقات
+
+on:
+  schedule:
+    # 21:05 بتوقيت القاهرة: 19:05 UTC في الشتاء، و18:05 UTC في الصيف
+    - cron: '5 19 * * *'
+    - cron: '5 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  feed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: ابني الفيد
+        run: python3 tools/build_feed.py
+      - name: اكتب الفيد لو اتغير
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ahmy-nafsak/feed.xml
+          if git diff --cached --quiet; then
+            echo "الفيد زي ما هو، مفيش تغيير"
+          else
+            git commit -m "feed: تحديث فيد الحلقات"
+            git push
+          fi
