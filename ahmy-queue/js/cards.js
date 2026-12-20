@@ -1,7 +1,7 @@
 /** كارت الحلقة: الفيديو والكابشن وأزرار النشر. */
 
-import { ICONS, el, copy, toast, ar } from './ui.js?v=17';
-import { PLATFORMS, PUBLISH_KEYS, copyLabel } from './platforms.js?v=17';
+import { ICONS, el, copy, toast, ar } from './ui.js?v=19';
+import { PLATFORMS, PUBLISH_KEYS, copyLabel, telegramShareUrl } from './platforms.js?v=19';
 import { shareItem, captionFor } from './share.js?v=18';
 
 /** مسار صورة الغلاف من مسار الفيديو. */
@@ -233,6 +233,17 @@ export function buildCard(item, ctx) {
     else if (result.mode === 'failed') toast('مش قادر أنسخ ولا أبعت. جرّب زرار «نسخ الكابشن» تحت.', 'warn');
   });
 
+  const tgShare = el('a', {
+    className: 'btn-sub',
+    attrs: {
+      href: telegramShareUrl(captionFor(item, ctx.store.note(item.id))),
+      target: '_blank',
+      rel: 'noopener',
+      title: 'يفتح تليجرام بالكابشن والقناة جاهزين للنشر'
+    },
+    html: ICONS.telegram + 'مشاركة على تليجرام'
+  });
+
   const downloadLink = el('a', {
     className: 'btn-sub',
     attrs: { href: item.video, download: item.file || '', target: '_blank', rel: 'noopener' },
@@ -256,7 +267,7 @@ export function buildCard(item, ctx) {
     html: platform.icon + platform.action
   });
 
-  const grid = el('div', { className: 'grid2' }, [downloadLink, copyButton, openLink]);
+  const grid = el('div', { className: 'grid2' }, [tgShare, downloadLink, copyButton, openLink]);
 
   if (item.firstComment) {
     const commentButton = el('button', {

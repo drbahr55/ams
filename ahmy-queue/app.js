@@ -5,12 +5,12 @@
  */
 
 import { loadQueue } from './js/data.js?v=18';
-import { PLATFORMS, PLATFORM_KEYS, PUBLISH_KEYS, progressText } from './js/platforms.js?v=17';
+import { PLATFORMS, PLATFORM_KEYS, PUBLISH_KEYS, progressText } from './js/platforms.js?v=19';
 import { createStore } from './js/store.js?v=17';
-import { buildCard } from './js/cards.js?v=18';
+import { buildCard } from './js/cards.js?v=19';
 import { preload } from './js/share.js?v=18';
 import { validateQueue } from './js/validate.js?v=17';
-import { el, ar, onIdle, countdownText, ICONS, toast } from './js/ui.js?v=17';
+import { el, ar, onIdle, countdownText, ICONS, toast } from './js/ui.js?v=19';
 
 const BUILD = 17;
 const BUILD_DATE = new Date('2026-12-08T22:00:00+02:00');

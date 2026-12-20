@@ -1,6 +1,13 @@
 /** المنصات اللي بيتبعت عليها، وكل واحدة ليها حالة نشر لوحدها. */
 
-import { ICONS, ar } from './ui.js?v=17';
+import { ICONS, ar } from './ui.js?v=19';
+
+export const CHANNEL = 'https://t.me/+zGN7PCNAkNo5YzRk';
+
+/** رابط مشاركة على تليجرام: بيفتح تليجرام بالكابشن والقناة جاهزين. */
+export function telegramShareUrl(caption) {
+  return 'https://t.me/share/url?url=' + encodeURIComponent(CHANNEL) + '&text=' + encodeURIComponent(caption || '');
+}
 
 export const PLATFORMS = {
   tiktok: { key: 'tiktok', label: 'تيك توك', action: 'افتح تيك توك', url: 'https://www.tiktok.com/upload', icon: ICONS.tiktok },
