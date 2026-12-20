@@ -3,7 +3,8 @@
   if (!form) return;
   var btn = document.getElementById('s-btn');
   var msg = document.getElementById('s-msg');
-  var ENDPOINT = 'https://formsubmit.co/ajax/dr.bahr55@gmail.com';
+  var ENDPOINT = 'https://api.web3forms.com/submit';
+  var ACCESS_KEY = 'f9039de5-bd63-4cc8-a4c8-47a0360ff835';
 
   function show(text, ok) {
     msg.textContent = text;
@@ -27,15 +28,15 @@
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
       body: JSON.stringify({
+        access_key: ACCESS_KEY,
+        subject: 'تسجيل جديد في احمي نفسك: ' + name,
+        from_name: 'موقع احمي نفسك',
         name: name, contact: contact, city: city,
-        _subject: 'تسجيل جديد في احمي نفسك',
-        _template: 'table',
-        _captcha: 'false',
-        _url: location.href
+        page: location.href
       })
     }).then(function (r) { return r.json().catch(function () { return {}; }); })
       .then(function (res) {
-        if (res && (res.success === 'true' || res.success === true)) {
+        if (res && res.success) {
           try { localStorage.setItem('anf-signup', JSON.stringify({ name: name, contact: contact, at: Date.now() })); } catch (e) {}
           form.reset();
           show('تمام يا ' + name + '، وصلنا تسجيلك. هتلاقي رسالة تأكيد على إيميلك قريب.', true);
