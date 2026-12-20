@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """يبني فيد RSS للحلقات اللي نزلت خلاص (تاريخها وصل النهاردة أو قبله)."""
-import json, os, sys, html
+import json, os, sys, html, re
 from datetime import datetime, timezone, timedelta
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -110,6 +110,14 @@ def build():
 </rss>
 """ % (html.escape(CHANNEL_TITLE), SITE, html.escape(CHANNEL_DESC), now, SITE, SITE,
        html.escape(CHANNEL_TITLE), SITE, "\n".join(items))
+
+    if os.path.exists(OUT):
+        with open(OUT, encoding="utf-8") as fh:
+            old = fh.read()
+        strip = lambda t: re.sub(r"<lastBuildDate>.*?</lastBuildDate>", "", t)
+        if strip(old) == strip(xml):
+            print("feed unchanged (%d items)" % len(items))
+            return
 
     with open(OUT, "w", encoding="utf-8") as fh:
         fh.write(xml)
