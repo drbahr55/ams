@@ -308,3 +308,10 @@ p{margin:0 0 1em}
   border-radius:var(--r);padding:18px 20px;box-shadow:var(--sh);margin:6px 0 0}
 .signup-cta p{margin:0;color:var(--ink2);font-size:.92rem}
 .signup-cta .btn{margin-inline-start:auto}
+
+/* follow row + telegram icon */
+.foot-links a{display:inline-flex;align-items:center;gap:6px}
+.pill{display:inline-flex;align-items:center;gap:7px}
+.tg{width:15px;height:15px;flex:none}
+.pill .tg{width:17px;height:17px}
+.follow-panel p{margin:6px 0 0}
