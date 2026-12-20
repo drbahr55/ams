@@ -7,8 +7,8 @@
 import { loadQueue } from './js/data.js?v=18';
 import { PLATFORMS, PLATFORM_KEYS, PUBLISH_KEYS, progressText } from './js/platforms.js?v=17';
 import { createStore } from './js/store.js?v=17';
-import { buildCard } from './js/cards.js?v=17';
-import { preload } from './js/share.js?v=17';
+import { buildCard } from './js/cards.js?v=18';
+import { preload } from './js/share.js?v=18';
 import { validateQueue } from './js/validate.js?v=17';
 import { el, ar, onIdle, countdownText, ICONS, toast } from './js/ui.js?v=17';
 
