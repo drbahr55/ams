@@ -48,21 +48,31 @@ def plain(caption):
     text = URL_RE.sub(" ", text)
     text = html.unescape(text)
     text = re.sub(r"#\S+", " ", text)
-    text = text.replace(" • ", ". ").replace("•", ".")
-    text = re.sub(r"\s+", " ", text).strip(" -.·|")
+    text = text.replace("•", ". ")
+    text = re.sub(r"\s+", " ", text)
+    text = re.sub(r"\.\s*\.+", ".", text)
+    text = re.sub(r"\s+\.", ".", text)
+    text = text.replace("؟.", "؟").replace("!.", "!")
+    text = text.strip(" -.·|")
     return text
 
 
 def short(caption, limit=200):
-    """جملة أو اتنين قصيرين من الكابشن."""
+    """جملة أو اتنين كاملين من الكابشن، نص عادي."""
     text = plain(caption)
-    if len(text) <= limit:
-        return text
-    cut = text[:limit]
-    end = max(cut.rfind(". "), cut.rfind("، "), cut.rfind("؟ "))
-    if end > 80:
-        return cut[: end + 1].strip()
-    return cut[: cut.rfind(" ")].strip() + "…"
+    parts = [p for p in re.split(r"(?<=[.!؟])\s+", text) if p.strip()]
+    out = ""
+    for part in parts:
+        cand = (out + " " + part).strip()
+        if out and len(cand) > limit:
+            break
+        out = cand
+        if len(out) >= limit * 0.55:
+            break
+    out = out.strip()
+    if not out:
+        out = text[:limit].strip()
+    return out
 
 
 def poster_url(ep):
