@@ -47,9 +47,12 @@
   <form class="signup" id="signup" novalidate>
     <div class="field"><label for="s-name">الاسم</label>
       <input id="s-name" name="name" type="text" autocomplete="name" required placeholder="اسمك"></div>
-    <div class="field"><label for="s-contact">تليفون أو إيميل</label>
-      <input id="s-contact" name="contact" type="text" inputmode="email" autocomplete="tel" required
-             placeholder="01xxxxxxxxx أو name@mail.com"></div>
+    <div class="field"><label for="s-email">الإيميل</label>
+      <input id="s-email" name="email" type="email" inputmode="email" autocomplete="email" required
+             placeholder="name@mail.com"></div>
+    <div class="field"><label for="s-phone">رقم التليفون (اختياري)</label>
+      <input id="s-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel"
+             placeholder="01xxxxxxxxx"></div>
     <div class="field"><label for="s-city">المدينة (اختياري)</label>
       <input id="s-city" name="city" type="text" autocomplete="address-level2" placeholder="القاهرة"></div>
     <button class="btn btn-main" type="submit" id="s-btn">سجّلني</button>
