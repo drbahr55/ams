@@ -20,6 +20,38 @@ function hookLine(caption) {
   return first.trim();
 }
 
+/** مشغّل بسيط جوه الصفحة: بيفتح الفيديو فوق الكروت بدل ما يفتح تاب جديد. */
+function openPlayer(item) {
+  const overlay = el('div', {
+    className: 'player-overlay',
+    attrs: { style: 'position:fixed;inset:0;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:16px;z-index:9999' }
+  });
+  const video = el('video', {
+    attrs: {
+      src: item.video, controls: '', playsinline: '', autoplay: '', preload: 'metadata',
+      style: 'max-width:100%;max-height:100%;border-radius:12px;background:#000'
+    }
+  });
+  const close = el('button', {
+    className: 'player-close',
+    attrs: { type: 'button', style: 'position:absolute;top:14px;inset-inline-end:14px;padding:8px 14px;border-radius:999px;border:0;background:#fff;color:#111;font:inherit;cursor:pointer' },
+    text: 'إغلاق'
+  });
+  const shut = () => {
+    try { video.pause(); } catch (error) { /* المتصفح ممكن يرفض */ }
+    overlay.remove();
+  };
+  close.addEventListener('click', shut);
+  overlay.addEventListener('click', (event) => { if (event.target === overlay) shut(); });
+  document.addEventListener('keydown', function onKey(event) {
+    if (event.key === 'Escape') { shut(); document.removeEventListener('keydown', onKey); }
+  });
+  overlay.append(video, close);
+  document.body.appendChild(overlay);
+  const playing = video.play();
+  if (playing && typeof playing.catch === 'function') playing.catch(() => {});
+}
+
 function flashButton(button, html, ms = 2200) {
   if (!button.dataset.label) button.dataset.label = button.innerHTML;
   button.innerHTML = html;
@@ -44,6 +76,10 @@ export function buildCard(item, ctx) {
     el('span', { className: 'poster-play', html: '<span>' + ICONS.play + '</span>' }),
     item.length ? el('span', { className: 'poster-dur', text: shortLength(item.length) }) : null
   ]);
+  poster.addEventListener('click', (event) => {
+    event.preventDefault();
+    openPlayer(item);
+  });
 
   const captionPanel = el('div', { className: 'caption', attrs: { id: 'cap-' + item.id, hidden: true }, text: item.caption || '' });
 
