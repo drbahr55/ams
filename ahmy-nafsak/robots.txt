@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://drbahr55.github.io/ams/ahmy-nafsak/sitemap.xml
