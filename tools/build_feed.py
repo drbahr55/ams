@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""يبني فيد RSS للحلقات اللي نزلت خلاص (تاريخها وصل النهاردة أو قبله)."""
+"""يبني فيد RSS للحلقات اللي نزلت خلاص: الحلقة بتدخل بعد الساعة 9 مساءً بتوقيت القاهرة من يوم تاريخها."""
 import json, os, sys, html, re
 from datetime import datetime, timezone, timedelta
 
@@ -30,6 +30,11 @@ def cairo_offset(date_str):
         return d.utcoffset()
     except Exception:
         return timedelta(hours=2)
+
+
+def publish_at(date_str):
+    """لحظة النشر: الساعة 9 مساءً بتوقيت القاهرة في يوم الحلقة."""
+    return datetime.strptime(date_str, "%Y-%m-%d").replace(hour=21, tzinfo=timezone(cairo_offset(date_str)))
 
 
 def rfc822(date_str):
@@ -95,8 +100,8 @@ def load_episodes():
 
 
 def build():
-    today = cairo_now().strftime("%Y-%m-%d")
-    eps = [e for e in load_episodes() if e["dateISO"] <= today]
+    now = cairo_now()
+    eps = [e for e in load_episodes() if publish_at(e["dateISO"]) <= now]
     eps.sort(key=lambda e: (e["dateISO"], e.get("id")), reverse=True)
 
     items = []
