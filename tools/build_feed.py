@@ -38,12 +38,31 @@ def rfc822(date_str):
     return dt.strftime("%a, %d %b %Y %H:%M:%S %z")
 
 
-def short(caption, limit=320):
-    text = " ".join((caption or "").split())
+URL_RE = re.compile(r"(https?://\S+|www\.\S+)")
+TAG_RE = re.compile(r"<[^>]+>")
+
+
+def plain(caption):
+    """نص عادي بس: من غير تاجات ولا لينكات ولا كيانات HTML."""
+    text = TAG_RE.sub(" ", caption or "")
+    text = URL_RE.sub(" ", text)
+    text = html.unescape(text)
+    text = re.sub(r"#\S+", " ", text)
+    text = text.replace(" • ", ". ").replace("•", ".")
+    text = re.sub(r"\s+", " ", text).strip(" -.·|")
+    return text
+
+
+def short(caption, limit=200):
+    """جملة أو اتنين قصيرين من الكابشن."""
+    text = plain(caption)
     if len(text) <= limit:
         return text
     cut = text[:limit]
-    return cut[: cut.rfind(" ")] + "…"
+    end = max(cut.rfind(". "), cut.rfind("، "), cut.rfind("؟ "))
+    if end > 80:
+        return cut[: end + 1].strip()
+    return cut[: cut.rfind(" ")].strip() + "…"
 
 
 def poster_url(ep):
@@ -75,9 +94,7 @@ def build():
         link = SITE + "episodes.html#ep-" + ep["id"]
         desc = short(ep.get("caption"))
         poster = poster_url(ep)
-        body = ('<![CDATA[<p>%s</p><p><a href="%s">اتفرج على الحلقة والتفاصيل على الموقع</a></p>%s]]>'
-                % (html.escape(desc), link,
-                   ('<p><img src="%s" alt=""></p>' % poster) if poster else ""))
+        body = html.escape(desc)
         media = ('\n      <media:thumbnail url="%s" />' % poster) if poster else ""
         enclosure = ""
         if ep.get("video"):
