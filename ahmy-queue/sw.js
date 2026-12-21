@@ -10,10 +10,19 @@ const EXTRA = ['data.json', 'manifest.json'];
 const VIDEO = /\.mp4$/i;
 const IMAGE = /\.(jpg|jpeg|png|webp|svg|ico|woff2?)$/i;
 
-/**
- * بنجيب أسماء الملفات من الصفحة نفسها بدل ما نكتبها بإيدنا، عشان أي رفع جديد
- * بيغيّر رقم النسخة (?v=) مايكسرش الكاش.
- */
+/** بنقرا أسماء ملفات الصفحة من الـHTML نفسه بدل ما نكتبها بإيدنا،
+ * عشان أي رفع جديد بيغيّر رقم النسخة (?v=) مايكسرش الكاش. */
+function assetUrlsFromHtml(html) {
+  const found = [];
+  const tag = /<(script|link|img)\b[^>]*>/gi;
+  let match;
+  while ((match = tag.exec(html))) {
+    const attr = /(?:src|href)\s*=\s*["']([^"']+)["']/i.exec(match[0]);
+    if (attr) found.push(attr[1]);
+  }
+  return found;
+}
+
 async function shellUrls() {
   const urls = new Set();
   const add = (raw) => {
@@ -36,14 +45,7 @@ async function shellUrls() {
 
   try {
     const response = await fetch(PAGE, { cache: 'reload' });
-    const html = await response.text();
-    const tag = /<(script|link|img)\b[^>]*>/gi;
-    let match;
-    while ((match = tag.exec(html))) {
-      const attrs = match[0];
-      const attr = /(?:src|href)\s*=\s*["']([^"']+)["']/i.exec(attrs);
-      if (attr) add(attr[1]);
-    }
+    assetUrlsFromHtml(await response.text()).forEach(add);
   } catch (error) {
     /* لو الصفحة نفسها مش جاية، الكاش هيتكمل باللي عندنا */
   }
@@ -111,12 +113,36 @@ async function assetFirst(request) {
   }
 }
 
+/** بعد أي فتح للصفحة والنت شغال، بنحدّث ملفات الكاش باللي في النسخة الجديدة. */
+async function refreshShell(cache, response) {
+  try {
+    const urls = assetUrlsFromHtml(await response.text());
+    await Promise.all(urls.map(async (raw) => {
+      let url;
+      try {
+        url = new URL(raw, self.registration.scope);
+      } catch (error) {
+        return;
+      }
+      if (url.origin !== self.location.origin) return;
+      url.hash = '';
+      if (await cache.match(url.href)) return;
+      await cache.add(new Request(url.href, { cache: 'reload' })).catch(() => null);
+    }));
+  } catch (error) {
+    /* تحديث الكاش رفاهية، من غير ما يوقف الصفحة */
+  }
+}
+
 /** صفحة كاملة: الشبكة الأول، ولو النت واقف نرجّع الصفحة المحفوظة. */
-async function pageFirst(request) {
+async function pageFirst(request, event) {
   const cache = await caches.open(VERSION);
   try {
     const response = await fetch(request);
-    if (response && response.ok) await cache.put(request, response.clone());
+    if (response && response.ok) {
+      await cache.put(request, response.clone());
+      if (event) event.waitUntil(refreshShell(cache, response.clone()));
+    }
     return response;
   } catch (error) {
     const hit = (await cache.match(request)) || (await cache.match(PAGE)) || (await cache.match(PAGE, { ignoreSearch: true }));
@@ -145,7 +171,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (request.mode === 'navigate') {
-    event.respondWith(pageFirst(request));
+    event.respondWith(pageFirst(request, event));
     return;
   }
 
