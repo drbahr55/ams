@@ -2,12 +2,22 @@ name: update-episode-feed
 
 on:
   schedule:
-    - cron: '5 19 * * *'
     - cron: '5 18 * * *'
+    - cron: '0 19 * * *'
+    - cron: '10 19 * * *'
+    - cron: '20 19 * * *'
+  push:
+    paths:
+      - 'ahmy-queue/data.json'
+      - 'tools/build_feed.py'
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: episode-feed
+  cancel-in-progress: false
 
 jobs:
   feed:
@@ -17,7 +27,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: build feed
+      - name: build feed (self-checked RSS 2.0)
         run: python3 tools/build_feed.py
       - name: commit feed if changed
         run: |
