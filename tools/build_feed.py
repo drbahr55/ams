@@ -178,3 +178,5 @@ def build():
 
 if __name__ == "__main__":
     build()
+
+# ملاحظة: أي تعديل في الملف ده أو في ahmy-queue/data.json بيعيد بناء الفيد أوتوماتيك
