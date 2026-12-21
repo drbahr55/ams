@@ -315,3 +315,15 @@ p{margin:0 0 1em}
 .tg{width:15px;height:15px;flex:none}
 .pill .tg{width:17px;height:17px}
 .follow-panel p{margin:6px 0 0}
+
+/* صفحات الحلقات */
+.crumbs{font-size:.85rem;color:var(--ink2);margin:0 0 6px}
+.crumbs a{color:var(--accent-d);text-decoration:none}
+.ep-player{padding:0;overflow:hidden;background:#08110f}
+.ep-player video{display:block;width:100%;max-height:70vh;background:#08110f}
+.srcs{margin:8px 0 14px;padding-inline-start:18px;font-size:.92rem;line-height:1.9}
+.srcs a{color:var(--accent-d)}
+.eplist{columns:2;column-gap:24px;font-size:.9rem;line-height:2;margin:8px 0 0;padding-inline-start:18px}
+.eplist a{color:var(--ink2);text-decoration:none}
+.eplist a:hover{color:var(--accent-d)}
+@media(max-width:640px){.eplist{columns:1}}

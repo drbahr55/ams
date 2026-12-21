@@ -10,6 +10,7 @@
   var mTitle = document.getElementById('m-title');
   var mMeta = document.getElementById('m-meta');
   var mCap = document.getElementById('m-cap');
+  var mPage = document.getElementById('m-page');
 
   var EPS = [], byId = {}, group = 'all';
 
@@ -68,6 +69,7 @@
     mTitle.textContent = ep.title;
     mMeta.textContent = [ep.groupName, dur(ep.seconds)].filter(Boolean).join(' · ');
     mCap.textContent = ep.caption || '';
+    if (mPage) mPage.href = 'ep/' + ep.id + '.html';
     modal.hidden = false;
     document.body.style.overflow = 'hidden';
     if (history.replaceState) history.replaceState(null, '', '#ep-' + id);
