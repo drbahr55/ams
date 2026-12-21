@@ -21,29 +21,57 @@
     });
   }
 
-  function search(term) {
-    var n = norm(term);
-    if (!n) return [];
-    var words = n.split(' ').filter(Boolean);
-    var out = [];
-    IDX.forEach(function (it) {
-      var score = 0, hitAll = true;
-      words.forEach(function (w) {
-        var s = 0;
-        (it.k || []).forEach(function (k) {
-          var nk = norm(k);
-          if (nk === w) s = Math.max(s, 6);
-          else if (nk.indexOf(w) === 0) s = Math.max(s, 4);
-          else if (nk.indexOf(w) >= 0) s = Math.max(s, 3);
-        });
-        if (norm(it.t).indexOf(w) >= 0) s = Math.max(s, 5);
-        if (!s && it.n.indexOf(w) >= 0) s = 1;
-        if (!s) hitAll = false;
-        score += s;
+  var SYN = {
+    'سكته': ['جلطه', 'دماغيه'],
+    'شقيقه': ['صداع', 'نصفي'],
+    'صداع': ['شقيقه'],
+    'سكر': ['سكري'],
+    'حراره': ['حروق'],
+    'جرح': ['جروح'],
+    'نزيف': ['جروح'],
+    'كلي': ['كلي', 'كلى'],
+    'تنفس': ['ضيق', 'تنفس'],
+    'ضغط': ['ضغط', 'دم'],
+    'قلب': ['قلب', 'نوبه'],
+    'غصه': ['غصه', 'شرقه'],
+    'شرقه': ['غصه'],
+    'عضم': ['كسر', 'كسور'],
+    'كسر': ['كسور']
+  };
+
+  function itemScore(it, w) {
+    var s = 0;
+    var alts = [w].concat(SYN[w] || []);
+    alts.forEach(function (a) {
+      (it.k || []).forEach(function (k) {
+        var nk = norm(k);
+        if (nk === a) s = Math.max(s, 6);
+        else if (nk.indexOf(a) === 0) s = Math.max(s, 4);
+        else if (nk.indexOf(a) >= 0) s = Math.max(s, 3);
       });
-      if (hitAll && score) out.push({ it: it, score: score });
+      if (norm(it.t).indexOf(a) >= 0) s = Math.max(s, 5);
+      if (!s && it.n.indexOf(a) >= 0) s = Math.max(s, 1);
     });
-    return out.sort(function (a, b) { return b.score - a.score; }).map(function (x) { return x.it; });
+    return s;
+  }
+
+  function search(term) {
+    var words = norm(term).split(' ').filter(Boolean);
+    if (!words.length) return [];
+    var full = [], part = [];
+    IDX.forEach(function (it) {
+      var total = 0, matched = 0;
+      words.forEach(function (w) {
+        var s = itemScore(it, w);
+        if (s) { matched++; total += s; }
+      });
+      if (!matched) return;
+      if (matched === words.length) full.push({ it: it, score: total + 10 * matched });
+      else part.push({ it: it, score: total, matched: matched });
+    });
+    var use = full.length ? full : part;
+    use.sort(function (a, b) { return b.score - a.score; });
+    return use.map(function (x) { return x.it; });
   }
 
   function render(term) {
