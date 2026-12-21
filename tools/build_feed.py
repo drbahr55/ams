@@ -122,6 +122,7 @@ def build():
       <description>%s</description>%s%s
     </item>""" % (html.escape(ep["title"]), link, ep["id"], rfc822(ep["dateISO"]), body, enclosure, media))
 
+    newest = rfc822(eps[0]["dateISO"]) if eps else now
     now = cairo_now().strftime("%a, %d %b %Y %H:%M:%S %z")
     xml = """<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
@@ -131,6 +132,9 @@ def build():
     <description>%s</description>
     <language>ar</language>
     <lastBuildDate>%s</lastBuildDate>
+    <pubDate>%s</pubDate>
+    <ttl>60</ttl>
+    <generator>ams tools/build_feed.py</generator>
     <atom:link href="%sfeed.xml" rel="self" type="application/rss+xml" />
     <image>
       <url>%sassets/og.png</url>
@@ -140,8 +144,24 @@ def build():
 %s
   </channel>
 </rss>
-""" % (html.escape(CHANNEL_TITLE), SITE, html.escape(CHANNEL_DESC), now, SITE, SITE,
+""" % (html.escape(CHANNEL_TITLE), SITE, html.escape(CHANNEL_DESC), now, newest, SITE, SITE,
        html.escape(CHANNEL_TITLE), SITE, "\n".join(items))
+
+    # تحقق ذاتي: ما نكتبش فيد مش سليم أبدًا
+    import xml.etree.ElementTree as ET
+    try:
+        root = ET.fromstring(xml.encode("utf-8"))
+    except ET.ParseError as exc:
+        raise SystemExit("feed self-check failed: not well-formed XML: %s" % exc)
+    channel = root.find("channel")
+    built = channel.findall("item") if channel is not None else []
+    if len(built) != len(items):
+        raise SystemExit("feed self-check failed: item count mismatch")
+    for item in built:
+        for tag in ("title", "link", "guid", "pubDate", "description"):
+            if not (item.findtext(tag) or "").strip():
+                raise SystemExit("feed self-check failed: item missing <%s>" % tag)
+    print("feed self-check ok (%d items)" % len(built))
 
     if os.path.exists(OUT):
         with open(OUT, encoding="utf-8") as fh:
