@@ -1,36 +1,70 @@
-/* أوفلاين: الصفحة والكود من الكاش، والفيديوهات اللي اتفتحت بتتحفظ بحد أقصى معين. */
+/* أوفلاين: الصفحة وكودها وبياناتها من الكاش، والفيديوهات اللي اتفتحت بتتحفظ بحد أقصى معين. */
 
-const V = '21';
+const V = '22';
 const VERSION = 'aq-v' + V;
 const MEDIA_CACHE = VERSION + '-media';
 const MAX_VIDEOS = 10;
-
-const withVersion = (path) => path + '?v=' + V;
-const SHELL = [
-  './',
-  withVersion('style.css'),
-  withVersion('app.js'),
-  withVersion('js/ui.js'),
-  withVersion('js/store.js'),
-  withVersion('js/platforms.js'),
-  withVersion('js/share.js'),
-  withVersion('js/cards.js'),
-  withVersion('js/data.js'),
-  withVersion('js/validate.js'),
-  'data.json',
-  'manifest.json',
-  'assets/avatar.png'
-];
+const PAGE = './';
+const EXTRA = ['data.json', 'manifest.json'];
 
 const VIDEO = /\.mp4$/i;
-const IMAGE = /\.(jpg|jpeg|png|woff2)$/i;
+const IMAGE = /\.(jpg|jpeg|png|webp|svg|ico|woff2?)$/i;
+
+/**
+ * بنجيب أسماء الملفات من الصفحة نفسها بدل ما نكتبها بإيدنا، عشان أي رفع جديد
+ * بيغيّر رقم النسخة (?v=) مايكسرش الكاش.
+ */
+async function shellUrls() {
+  const urls = new Set();
+  const add = (raw) => {
+    if (!raw) return;
+    const clean = String(raw).trim();
+    if (!clean || clean.startsWith('#') || /^(data|mailto|tel|javascript|blob):/i.test(clean)) return;
+    let url;
+    try {
+      url = new URL(clean, self.registration.scope);
+    } catch (error) {
+      return;
+    }
+    if (url.origin !== self.location.origin) return;
+    url.hash = '';
+    urls.add(url.href);
+  };
+
+  add(PAGE);
+  EXTRA.forEach(add);
+
+  try {
+    const response = await fetch(PAGE, { cache: 'reload' });
+    const html = await response.text();
+    const tag = /<(script|link|img)\b[^>]*>/gi;
+    let match;
+    while ((match = tag.exec(html))) {
+      const attrs = match[0];
+      const attr = /(?:src|href)\s*=\s*["']([^"']+)["']/i.exec(attrs);
+      if (attr) add(attr[1]);
+    }
+  } catch (error) {
+    /* لو الصفحة نفسها مش جاية، الكاش هيتكمل باللي عندنا */
+  }
+
+  try {
+    const manifest = await (await fetch('manifest.json', { cache: 'reload' })).json();
+    (manifest.icons || []).forEach((icon) => add(icon && icon.src));
+  } catch (error) {
+    /* من غير المانيفست الكاش شغال عادي */
+  }
+
+  return [...urls];
+}
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(VERSION)
-      .then((cache) => Promise.all(SHELL.map((url) => cache.add(url).catch(() => null))))
-      .then(() => self.skipWaiting())
-  );
+  event.waitUntil((async () => {
+    const cache = await caches.open(VERSION);
+    const urls = await shellUrls();
+    await Promise.all(urls.map((url) => cache.add(new Request(url, { cache: 'reload' })).catch(() => null)));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', (event) => {
@@ -61,19 +95,33 @@ async function cacheFirst(request, cacheName) {
   return response;
 }
 
-async function networkFirst(request) {
+/** الشبكة الأول، ولو النت واقف نرجّع نفس الملف من الكاش. من غير ما نرجّع صفحة HTML مكان ملف JS. */
+async function assetFirst(request) {
+  const cache = await caches.open(VERSION);
   try {
     const response = await fetch(request);
-    if (response && response.ok) {
-      const cache = await caches.open(VERSION);
-      await cache.put(request, response.clone());
-    }
+    if (response && response.ok) await cache.put(request, response.clone());
     return response;
   } catch (error) {
-    const cache = await caches.open(VERSION);
-    const hit = await cache.match(request);
+    const hit = await cache.match(request, { ignoreSearch: false });
     if (hit) return hit;
-    return (await cache.match('./')) || Response.error();
+    const loose = await cache.match(request, { ignoreSearch: true });
+    if (loose) return loose;
+    return Response.error();
+  }
+}
+
+/** صفحة كاملة: الشبكة الأول، ولو النت واقف نرجّع الصفحة المحفوظة. */
+async function pageFirst(request) {
+  const cache = await caches.open(VERSION);
+  try {
+    const response = await fetch(request);
+    if (response && response.ok) await cache.put(request, response.clone());
+    return response;
+  } catch (error) {
+    const hit = (await cache.match(request)) || (await cache.match(PAGE)) || (await cache.match(PAGE, { ignoreSearch: true }));
+    if (hit) return hit;
+    return Response.error();
   }
 }
 
@@ -96,5 +144,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  event.respondWith(networkFirst(request));
+  if (request.mode === 'navigate') {
+    event.respondWith(pageFirst(request));
+    return;
+  }
+
+  event.respondWith(assetFirst(request));
 });

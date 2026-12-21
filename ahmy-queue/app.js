@@ -357,9 +357,9 @@ async function main() {
       asked = true;
       toast('في نسخة جديدة من الصفحة', 'ok', { label: 'حدّث', onClick: () => window.location.reload() });
     });
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js').catch(() => {});
-    });
+    // بنسجّله على طول: الصفحة بتستنى data.json قبل ما توصل هنا، وساعات حدث load بيكون خلص،
+    // فالتسجيل جوه load كان بيسيب الصفحة من غير service worker خالص.
+    navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 }
 

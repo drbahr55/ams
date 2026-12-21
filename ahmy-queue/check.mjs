@@ -56,7 +56,7 @@ for (const item of episodes) {
   }
   if (item.title && item.title.includes('—')) fail(where + ': العنوان فيه شرطة طويلة');
 
-  const posterPath = path.join(root, 'assets/posters', (item.file || '').replace(/\.mp4$/i, '.jpg'));
+  const posterPath = path.join(root, item.poster || ('assets/posters/' + (item.file || '').replace(/\.mp4$/i, '.jpg')));
   if (!item.video) { fail(where + ': ناقص video'); continue; }
 
   if (isUrl(item.video)) {
@@ -83,7 +83,7 @@ const usedFiles = new Set(episodes.map((item) => item.file));
 mediaFiles.forEach((name) => { if (!usedFiles.has(name)) fail('فيديو مش مستخدم في البيانات: ' + name); });
 
 const posterFiles = fs.readdirSync(path.join(root, 'assets/posters')).filter((name) => name.endsWith('.jpg'));
-const usedPosters = new Set(episodes.map((item) => (item.file || '').replace(/\.mp4$/i, '.jpg')));
+const usedPosters = new Set(episodes.map((item) => path.basename(item.poster || ((item.file || '').replace(/\.mp4$/i, '.jpg')))));
 posterFiles.forEach((name) => { if (!usedPosters.has(name)) fail('بوستر مش مستخدم: ' + name); });
 
 if (!problems.length) {
