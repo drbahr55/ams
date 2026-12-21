@@ -99,10 +99,24 @@ def load_episodes():
     return out
 
 
+def feed_limit():
+    """حد أقصى لعناصر الفيد من ملف ahmy-nafsak/feed.limit (مثلاً 1 وقت إعادة إضافة البوت للقناة)."""
+    path = os.path.join(ROOT, "ahmy-nafsak", "feed.limit")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            n = int(fh.read().strip())
+        return n if n > 0 else None
+    except Exception:
+        return None
+
+
 def build():
     now = cairo_now()
     eps = [e for e in load_episodes() if publish_at(e["dateISO"]) <= now]
     eps.sort(key=lambda e: (e["dateISO"], e.get("id")), reverse=True)
+    limit = feed_limit()
+    if limit:
+        eps = eps[:limit]
 
     items = []
     for ep in eps:
