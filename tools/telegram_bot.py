@@ -15,6 +15,8 @@ import time
 from pathlib import Path
 from urllib import error, request
 
+_HEAD_CACHE = {}
+
 ROOT = Path(__file__).resolve().parent.parent
 TOK = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 DATA = ROOT / "ahmy-queue" / "data.json"
@@ -109,6 +111,21 @@ def advice_lines(caption, count=2):
     return [trim(item, 190) for item in picked[:count]]
 
 
+
+def url_ok(url, timeout=8):
+    """HEAD-check a link once per process; cached."""
+    if url in _HEAD_CACHE:
+        return _HEAD_CACHE[url]
+    ok = False
+    try:
+        with request.urlopen(request.Request(url, method="HEAD"), timeout=timeout) as resp:
+            ok = 200 <= resp.status < 400
+    except Exception:
+        ok = False
+    _HEAD_CACHE[url] = ok
+    return ok
+
+
 def _weights(keys):
     weights = {}
     for key in keys:
@@ -140,6 +157,16 @@ class Bot:
             raise SystemExit("topics reference unknown episode ids: %s" % unknown)
         self.custom = [(t, _weights(t["keys"])) for t in cfg["custom_topics"]]
 
+    def episode_link(self, ep_id):
+        """Direct episode page, falling back to the episodes grid anchor, then the channel."""
+        direct = "%s%s.html" % (self.ep_base, ep_id)
+        if url_ok(direct):
+            return direct
+        anchored = "%sepisodes.html#ep-%s" % (self.site_base, ep_id)
+        if url_ok(anchored):
+            return anchored
+        return self.channel
+
     def is_emergency(self, normed):
         return any(m in normed for m in self.markers)
 
@@ -170,7 +197,7 @@ class Bot:
             if adv:
                 body.extend(adv)
                 body.append("")
-            body.append("الحلقة كاملة (دقيقة تقريبًا): %s%s.html" % (self.ep_base, ep["id"]))
+            body.append("الحلقة كاملة (دقيقة تقريبًا): %s" % self.episode_link(ep["id"]))
             body.append("")
             body.append(self.disclaimer)
             return pick[1], "\n".join(head + body)
