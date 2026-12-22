@@ -5,8 +5,8 @@
     <link>https://drbahr55.github.io/ams/ahmy-nafsak/</link>
     <description>حلقة قصيرة كل يوم في الإسعافات الأولية وأعضاء الجسم، بمصادر طبية موثقة.</description>
     <language>ar</language>
-    <lastBuildDate>Tue, 22 Dec 2026 20:22:55 +0200</lastBuildDate>
-    <pubDate>Mon, 21 Dec 2026 21:00:00 +0200</pubDate>
+    <lastBuildDate>Tue, 22 Dec 2026 21:09:14 +0200</lastBuildDate>
+    <pubDate>Tue, 22 Dec 2026 21:00:00 +0200</pubDate>
     <ttl>60</ttl>
     <generator>ams tools/build_feed.py</generator>
     <atom:link href="https://drbahr55.github.io/ams/ahmy-nafsak/feed.xml" rel="self" type="application/rss+xml" />
@@ -16,14 +16,14 @@
       <link>https://drbahr55.github.io/ams/ahmy-nafsak/</link>
     </image>
     <item>
-      <title>ألم أعلى الظهر وعلاقته بالصدر</title>
-      <link>https://drbahr55.github.io/ams/ahmy-nafsak/episodes.html#ep-cine-06</link>
-      <guid isPermaLink="false">ahmy-nafsak-cine-06</guid>
-      <pubDate>Mon, 21 Dec 2026 21:00:00 +0200</pubDate>
-      <description>ألم بين لوح الكتف أو في أعلى الظهر بعد يوم شغل طويل، حاجة كتير مننا بيحسها. غالبًا السبب إجهاد في العضلات، أو وضعية جلوس مش سليمة.
-https://github.com/drbahr55/ams/releases/download/media-1/ahmy-nafsak-cine06-back.mp4</description>
-      <enclosure url="https://github.com/drbahr55/ams/releases/download/media-1/ahmy-nafsak-cine06-back.mp4" type="video/mp4" length="0" />
-      <media:thumbnail url="https://drbahr55.github.io/ams/ahmy-nafsak/assets/posters/ahmy-nafsak-cine06-back.jpg" />
+      <title>شد عضلات الصدر</title>
+      <link>https://drbahr55.github.io/ams/ahmy-nafsak/episodes.html#ep-cine-07</link>
+      <guid isPermaLink="false">ahmy-nafsak-cine-07</guid>
+      <pubDate>Tue, 22 Dec 2026 21:00:00 +0200</pubDate>
+      <description>شلت حاجة تقيلة، وبعدها حسيت بألم في عضلات الصدر. شد العضلات ممكن يحصل بعد مجهود أو تمرين أو حركة مفاجئة. الألم العضلي غالبًا بيزيد مع حركة معينة أو بالضغط على العضلة.
+https://github.com/drbahr55/ams/releases/download/media-1/ahmy-nafsak-cine07-strain.mp4</description>
+      <enclosure url="https://github.com/drbahr55/ams/releases/download/media-1/ahmy-nafsak-cine07-strain.mp4" type="video/mp4" length="0" />
+      <media:thumbnail url="https://drbahr55.github.io/ams/ahmy-nafsak/assets/posters/ahmy-nafsak-cine07-strain.jpg" />
     </item>
   </channel>
 </rss>
