@@ -327,3 +327,9 @@ p{margin:0 0 1em}
 .eplist a{color:var(--ink2);text-decoration:none}
 .eplist a:hover{color:var(--accent-d)}
 @media(max-width:640px){.eplist{columns:1}}
+
+/* English section pages */
+.en-intro{max-width:62ch;color:var(--ink2);line-height:1.9;margin:8px 0 0}
+.flag-panel{border-inline-start:4px solid #c0392b}
+.flag-panel h2{color:#a12b1f}
+.facts li{margin:0 0 14px}
