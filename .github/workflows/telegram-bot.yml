@@ -1,16 +1,15 @@
 name: telegram-autoreply
 
 # بوت @ahmynafsak_ch_bot: يرد أوتوماتيك على الرسايل الخاصة.
-# كل job بيلف في لوب polling لمدة ~5 ساعات و45 دقيقة، وبعدها بيشغّل اللي بعده
-# بنفسه (workflow_dispatch) عشان مفيش فجوة. cron كل 6 ساعات شبكة أمان.
+#
+# متوقف دلوقتي: مفيش schedule ومفيش self-dispatch. بيتشغّل يدوي بس
+# (Run workflow) لما يتقرر نشغّله.
 #
 # خصوصية: مفيش أي حالة بتتكتب على الديسك ومفيش أي ملف بيتكوميت من البوت.
-# اللوجز بتاعة Actions عامة في ريبو public، فالكود بيمنع طباعة أي chat id
-# أو نص رسالة أو موضوع صحي — بس أعداد إجمالية.
+# لوجز Actions عامة في ريبو public، فالكود بيمنع طباعة أي chat id أو نص رسالة
+# أو موضوع صحي — بس أعداد إجمالية.
 
 on:
-  schedule:
-    - cron: '0 */6 * * *'
   workflow_dispatch:
 
 permissions:
@@ -35,15 +34,3 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         run: python3 tools/telegram_bot.py --minutes 345
-
-      - name: hand off to the next run
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          curl -sS -X POST \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            -H "X-GitHub-Api-Version: 2022-11-28" \
-            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/telegram-bot.yml/dispatches" \
-            -d '{"ref":"main"}'
