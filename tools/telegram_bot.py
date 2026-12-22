@@ -151,8 +151,11 @@ class Bot:
             for ep in series.get("episodes", []):
                 ep["_series"] = series.get("name", "")
                 self.episodes[ep["id"]] = ep
-        self.ep_topics = [(t["ep"], _weights(t["keys"])) for t in cfg["episode_topics"]]
-        unknown = sorted({ep for ep, _ in self.ep_topics} - set(self.episodes))
+        self.ep_topics = [
+            {"ep": t["ep"], "weights": _weights(t["keys"]), "advice": t.get("advice")}
+            for t in cfg["episode_topics"]
+        ]
+        unknown = sorted({t["ep"] for t in self.ep_topics} - set(self.episodes))
         if unknown:
             raise SystemExit("topics reference unknown episode ids: %s" % unknown)
         self.custom = [(t, _weights(t["keys"])) for t in cfg["custom_topics"]]
@@ -172,10 +175,10 @@ class Bot:
 
     def match(self, normed):
         best, best_score = None, 0
-        for ep_id, keys in self.ep_topics:
-            score = sum(w for k, w in keys if hits(normed, k))
+        for topic in self.ep_topics:
+            score = sum(w for k, w in topic["weights"] if hits(normed, k))
             if score > best_score:
-                best, best_score = ("ep", ep_id), score
+                best, best_score = ("ep", topic), score
         for topic, keys in self.custom:
             score = sum(w for k, w in keys if hits(normed, k))
             if score > best_score:
@@ -191,16 +194,20 @@ class Bot:
             head.append("لو الحالة دلوقتي: اتصل بالإسعاف %s فورًا قبل أي حاجة." % self.amb)
             head.append("")
         if pick and pick[0] == "ep":
-            ep = self.episodes[pick[1]]
+            topic = pick[1]
+            ep = self.episodes[topic["ep"]]
             body = ["أقرب حلقة لسؤالك: %s" % ep["title"], ""]
-            adv = advice_lines(ep.get("caption"))
+            adv = topic["advice"] or advice_lines(ep.get("caption"))
             if adv:
                 body.extend(adv)
                 body.append("")
             body.append("الحلقة كاملة (دقيقة تقريبًا): %s" % self.episode_link(ep["id"]))
             body.append("")
+            if not emergency:
+                body.append("لو الحالة شديدة أو في خطر: اتصل بالإسعاف %s فورًا." % self.amb)
+                body.append("")
             body.append(self.disclaimer)
-            return pick[1], "\n".join(head + body)
+            return topic["ep"], "\n".join(head + body)
         if pick and pick[0] == "custom":
             topic = pick[1]
             body = ["عن %s:" % topic["name"], ""]
@@ -208,6 +215,9 @@ class Bot:
             body.append("")
             body.append("إسعافات أولية خطوة بخطوة: %sfirst-aid.html" % self.site_base)
             body.append("")
+            if not emergency:
+                body.append("لو الحالة شديدة أو في خطر: اتصل بالإسعاف %s فورًا." % self.amb)
+                body.append("")
             body.append(self.disclaimer)
             return topic["name"], "\n".join(head + body)
         body = [
