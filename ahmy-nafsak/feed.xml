@@ -5,7 +5,7 @@
     <link>https://drbahr55.github.io/ams/ahmy-nafsak/</link>
     <description>حلقة قصيرة كل يوم في الإسعافات الأولية وأعضاء الجسم، بمصادر طبية موثقة.</description>
     <language>ar</language>
-    <lastBuildDate>Mon, 21 Dec 2026 22:26:43 +0200</lastBuildDate>
+    <lastBuildDate>Tue, 22 Dec 2026 20:22:55 +0200</lastBuildDate>
     <pubDate>Mon, 21 Dec 2026 21:00:00 +0200</pubDate>
     <ttl>60</ttl>
     <generator>ams tools/build_feed.py</generator>
@@ -24,26 +24,6 @@
 https://github.com/drbahr55/ams/releases/download/media-1/ahmy-nafsak-cine06-back.mp4</description>
       <enclosure url="https://github.com/drbahr55/ams/releases/download/media-1/ahmy-nafsak-cine06-back.mp4" type="video/mp4" length="0" />
       <media:thumbnail url="https://drbahr55.github.io/ams/ahmy-nafsak/assets/posters/ahmy-nafsak-cine06-back.jpg" />
-    </item>
-    <item>
-      <title>النغزة أو الوخزة أعلى الصدر</title>
-      <link>https://drbahr55.github.io/ams/ahmy-nafsak/episodes.html#ep-cine-05</link>
-      <guid isPermaLink="false">ahmy-nafsak-cine-05</guid>
-      <pubDate>Sun, 20 Dec 2026 21:00:00 +0200</pubDate>
-      <description>نغزة في أعلى الصدر، وأول سؤال: هل دي من العضلات؟ الوخزة ممكن تكون شد عضلي، أو التهاب في الغضاريف، أو سبب تنفسي، أو سبب قلبي.
-https://github.com/drbahr55/ams/releases/download/media-1/ahmy-nafsak-cine05-chest.mp4</description>
-      <enclosure url="https://github.com/drbahr55/ams/releases/download/media-1/ahmy-nafsak-cine05-chest.mp4" type="video/mp4" length="0" />
-      <media:thumbnail url="https://drbahr55.github.io/ams/ahmy-nafsak/assets/posters/ahmy-nafsak-cine05-chest.jpg" />
-    </item>
-    <item>
-      <title>ضيق التنفس: أسبابه والتصرف الصحيح</title>
-      <link>https://drbahr55.github.io/ams/ahmy-nafsak/episodes.html#ep-cine-04</link>
-      <guid isPermaLink="false">ahmy-nafsak-cine-04</guid>
-      <pubDate>Sat, 19 Dec 2026 21:00:00 +0200</pubDate>
-      <description>واحد بيحاول ياخد نفسه ومش قادر يكمل جملة، دي علامة لازم ناخدها بجدية. ضيق النفس ممكن يكون من الربو، أو التهاب الرئة، أو القلب، أو الحساسية، أو أسباب تانية كتير.
-https://github.com/drbahr55/ams/releases/download/media-1/ahmy-nafsak-cine04-breath.mp4</description>
-      <enclosure url="https://github.com/drbahr55/ams/releases/download/media-1/ahmy-nafsak-cine04-breath.mp4" type="video/mp4" length="0" />
-      <media:thumbnail url="https://drbahr55.github.io/ams/ahmy-nafsak/assets/posters/ahmy-nafsak-cine04-breath.jpg" />
     </item>
   </channel>
 </rss>
