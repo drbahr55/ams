@@ -21,12 +21,16 @@ ROOT = Path(__file__).resolve().parent.parent
 TOK = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 DATA = ROOT / "ahmy-queue" / "data.json"
 TOPICS = ROOT / "tools" / "telegram_topics.json"
-STATE = ROOT / "tools" / "telegram_state.json"
-RATE_SECONDS = 3600
+RATE_SECONDS = 3600  # per-user cooldown, kept in memory only (never written to disk)
 MAX_REPLIES_PER_RUN = 400
 
 DIACRITICS = re.compile("[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u0640]")
 PREFIX_CHARS = "وفبكل"
+
+
+def scrub(text):
+    """Remove anything that could identify a person from log lines."""
+    return re.sub(r"\d{4,}", "<num>", str(text))[:200]
 
 
 def api(method, params, timeout=30):
@@ -37,11 +41,11 @@ def api(method, params, timeout=30):
         with request.urlopen(req, timeout=timeout) as resp:
             return json.loads(resp.read().decode("utf-8"))
     except error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", "replace")[:300]
-        print("api %s HTTP %s: %s" % (method, exc.code, detail), flush=True)
+        detail = exc.read().decode("utf-8", "replace")
+        print("api %s HTTP %s: %s" % (method, exc.code, scrub(detail)), flush=True)
         return {"ok": False, "error": detail, "code": exc.code}
     except Exception as exc:  # network hiccups: retry on next loop
-        print("api %s error: %s" % (method, exc), flush=True)
+        print("api %s error: %s" % (method, scrub(exc)), flush=True)
         return {"ok": False, "error": str(exc)}
 
 
@@ -241,20 +245,6 @@ class Bot:
         )
 
 
-def load_state():
-    try:
-        return json.loads(STATE.read_text(encoding="utf-8"))
-    except Exception:
-        return {"replied": {}, "stats": {}}
-
-
-def save_state(state):
-    now = time.time()
-    state["replied"] = {k: v for k, v in state.get("replied", {}).items() if now - v < 86400}
-    state["updated_at"] = int(now)
-    STATE.write_text(json.dumps(state, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-
-
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--minutes", type=float, default=340)
@@ -264,12 +254,11 @@ def main():
         sys.exit("TELEGRAM_BOT_TOKEN is not set")
 
     bot = Bot()
-    state = load_state()
-    state.setdefault("replied", {})
-    state.setdefault("stats", {})
+    replied = {}  # user key -> last reply time, in memory only
     offset = 0
     deadline = time.time() + args.minutes * 60
     sent = 0
+    skipped = 0
     print("bot start: %d episodes, %d topics, %d custom, run %.0f min"
           % (len(bot.episodes), len(bot.ep_topics), len(bot.custom), args.minutes), flush=True)
 
@@ -292,9 +281,8 @@ def main():
                 continue
             uid = str(chat.get("id"))
             now = time.time()
-            last = float(state["replied"].get(uid, 0))
-            if now - last < RATE_SECONDS:
-                print("skip %s: rate limited (%.0fs ago)" % (uid, now - last), flush=True)
+            if now - replied.get(uid, 0) < RATE_SECONDS:
+                skipped += 1
                 continue
             text = (msg.get("text") or "").strip()
             if text.startswith("/start"):
@@ -308,18 +296,15 @@ def main():
                                       "disable_web_page_preview": False})
             if out.get("ok"):
                 sent += 1
-                state["replied"][uid] = now
-                state["stats"]["replies"] = state["stats"].get("replies", 0) + 1
-                print("reply %s -> %s (msg %s)" % (uid, topic, out["result"].get("message_id")), flush=True)
+                replied[uid] = now
             else:
-                print("reply failed for %s: %s" % (uid, out.get("error")), flush=True)
+                print("send failed: %s" % scrub(out.get("error")), flush=True)
         if updates:
-            save_state(state)
+            print("handled %d update(s); sent %d, skipped %d" % (len(updates), sent, skipped), flush=True)
         if args.once:
             break
 
-    save_state(state)
-    print("bot stop: sent %d replies" % sent, flush=True)
+    print("bot stop: sent %d replies, skipped %d" % (sent, skipped), flush=True)
 
 
 if __name__ == "__main__":
