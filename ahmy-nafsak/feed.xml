@@ -5,8 +5,8 @@
     <link>https://drbahr55.github.io/ams/ahmy-nafsak/</link>
     <description>حلقة قصيرة كل يوم في الإسعافات الأولية وأعضاء الجسم، بمصادر طبية موثقة.</description>
     <language>ar</language>
-    <lastBuildDate>Tue, 22 Dec 2026 21:09:14 +0200</lastBuildDate>
-    <pubDate>Tue, 22 Dec 2026 21:00:00 +0200</pubDate>
+    <lastBuildDate>Wed, 23 Dec 2026 21:36:02 +0200</lastBuildDate>
+    <pubDate>Wed, 23 Dec 2026 21:00:00 +0200</pubDate>
     <ttl>60</ttl>
     <generator>ams tools/build_feed.py</generator>
     <atom:link href="https://drbahr55.github.io/ams/ahmy-nafsak/feed.xml" rel="self" type="application/rss+xml" />
@@ -16,14 +16,14 @@
       <link>https://drbahr55.github.io/ams/ahmy-nafsak/</link>
     </image>
     <item>
-      <title>شد عضلات الصدر</title>
-      <link>https://drbahr55.github.io/ams/ahmy-nafsak/episodes.html#ep-cine-07</link>
-      <guid isPermaLink="false">ahmy-nafsak-cine-07</guid>
-      <pubDate>Tue, 22 Dec 2026 21:00:00 +0200</pubDate>
-      <description>شلت حاجة تقيلة، وبعدها حسيت بألم في عضلات الصدر. شد العضلات ممكن يحصل بعد مجهود أو تمرين أو حركة مفاجئة. الألم العضلي غالبًا بيزيد مع حركة معينة أو بالضغط على العضلة.
-https://github.com/drbahr55/ams/releases/download/media-1/ahmy-nafsak-cine07-strain.mp4</description>
-      <enclosure url="https://github.com/drbahr55/ams/releases/download/media-1/ahmy-nafsak-cine07-strain.mp4" type="video/mp4" length="0" />
-      <media:thumbnail url="https://drbahr55.github.io/ams/ahmy-nafsak/assets/posters/ahmy-nafsak-cine07-strain.jpg" />
+      <title>الفرق بين ألم العضلات وألم القلب</title>
+      <link>https://drbahr55.github.io/ams/ahmy-nafsak/episodes.html#ep-cine-08</link>
+      <guid isPermaLink="false">ahmy-nafsak-cine-08</guid>
+      <pubDate>Wed, 23 Dec 2026 21:00:00 +0200</pubDate>
+      <description>اتنين عندهم ألم في الصدر: واحد بعد التمرين، والتاني وهو ماشي عادي. ألم العضلات غالبًا مرتبط بحركة معينة، أو بالضغط على مكان محدد.
+https://github.com/drbahr55/ams/releases/download/media-1/ahmy-nafsak-cine08-muscle-vs-heart.mp4</description>
+      <enclosure url="https://github.com/drbahr55/ams/releases/download/media-1/ahmy-nafsak-cine08-muscle-vs-heart.mp4" type="video/mp4" length="0" />
+      <media:thumbnail url="https://drbahr55.github.io/ams/ahmy-nafsak/assets/posters/ahmy-nafsak-cine08-muscle-vs-heart.jpg" />
     </item>
   </channel>
 </rss>
