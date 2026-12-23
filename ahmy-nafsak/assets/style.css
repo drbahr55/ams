@@ -340,3 +340,4 @@ p{margin:0 0 1em}
 .wa-pill:hover{border-color:#25d366;color:#075437 !important}
 .wa{width:15px;height:15px;flex:none}
 .pill .wa{width:17px;height:17px}
+.pill{white-space:nowrap}
