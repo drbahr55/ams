@@ -333,3 +333,10 @@ p{margin:0 0 1em}
 .flag-panel{border-inline-start:4px solid #c0392b}
 .flag-panel h2{color:#a12b1f}
 .facts li{margin:0 0 14px}
+
+/* WhatsApp channel */
+.wa{color:#8ff0c0 !important}
+.wa-pill{background:#e8f9f0;border-color:#b7ebd1;color:#0a6b45 !important;font-weight:600}
+.wa-pill:hover{border-color:#25d366;color:#075437 !important}
+.wa{width:15px;height:15px;flex:none}
+.pill .wa{width:17px;height:17px}

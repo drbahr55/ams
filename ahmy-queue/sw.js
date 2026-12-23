@@ -1,6 +1,6 @@
 /* أوفلاين: الصفحة وكودها وبياناتها من الكاش، والفيديوهات اللي اتفتحت بتتحفظ بحد أقصى معين. */
 
-const V = '22';
+const V = '23';
 const VERSION = 'aq-v' + V;
 const MEDIA_CACHE = VERSION + '-media';
 const MAX_VIDEOS = 10;

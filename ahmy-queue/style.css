@@ -781,3 +781,21 @@ button { font-family: inherit; }
   70% { box-shadow: 0 0 0 2px rgba(53, 214, 178, 0.35), var(--shadow); }
   100% { box-shadow: var(--shadow); }
 }
+
+/* زر قناة واتساب */
+.wa-channel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 4px;
+  padding: 9px 15px;
+  border-radius: 999px;
+  background: #0f2d22;
+  border: 1px solid #1f6b4f;
+  color: #7ff0bb;
+  font-size: .85rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.wa-channel:hover { background: #143a2c; border-color: #25d366; color: #a7f7cf; }
+.wa-channel svg { width: 17px; height: 17px; flex: none; }
