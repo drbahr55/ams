@@ -843,12 +843,6 @@
       "extras": []
     },
     {
-      "id": "face-organs-motion",
-      "name": "الوجه والأعضاء والجهاز الحركي",
-      "short": "الوجه والأعضاء",
-      "episodes": []
-    },
-    {
       "id": "critical-first-aid",
       "name": "الإسعافات الحرجة",
       "short": "الإسعافات",
