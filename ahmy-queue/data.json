@@ -1097,39 +1097,357 @@
   "plan": {
     "updatedISO": "2026-12-25",
     "slotHour": 21,
-    "note": "خانات محجوزة للحلقات اللي لسه ما اتعملتش، بترتيب الإنتاج. أي حلقة جديدة تاخد أول خانة من دول بالترتيب، مش أي يوم تاني.",
-    "reserved": [
+    "window": {
+      "fromISO": "2026-12-25",
+      "toISO": "2027-04-30"
+    },
+    "note": "خانات محجوزة للحلقات اللي لسه ما اتعملتش. كل حلقة جديدة تاخد الخانة اللي تاريخها مكتوب هنا، بالترتيب. الأيام من ٢٥ ديسمبر ٢٠٢٦ لآخر خانة كلها مليانة يوم ورا يوم، مفيش يوم فاضي. الحلقات اللي موجودة بالفعل ومجدولة مش مكتوبة هنا، هي في series/episodes.",
+    "blocks": [
       {
         "series": "guide-30",
+        "label": "باقي دليل ٣٠ موضوع",
         "count": 18,
-        "fromISO": "2027-03-13",
-        "toISO": "2027-03-30"
+        "dates": [
+          "2027-01-13..2027-01-23",
+          "2027-03-13..2027-03-19"
+        ]
       },
       {
         "series": "first-aid-29",
+        "label": "سلسلة الإسعافات الـ٢٩",
         "count": 29,
-        "fromISO": "2027-03-31",
-        "toISO": "2027-04-28"
+        "dates": [
+          "2027-03-20..2027-04-17"
+        ]
       },
       {
         "series": "organs-13",
+        "label": "سلسلة الأعضاء الـ١٣",
         "count": 13,
-        "fromISO": "2027-04-29",
-        "toISO": "2027-05-11"
+        "dates": [
+          "2027-04-18..2027-04-30"
+        ]
       }
     ],
-    "freeDaysISO": [
-      "2027-01-13",
-      "2027-01-14",
-      "2027-01-15",
-      "2027-01-16",
-      "2027-01-17",
-      "2027-01-18",
-      "2027-01-19",
-      "2027-01-20",
-      "2027-01-21",
-      "2027-01-22",
-      "2027-01-23"
+    "slots": [
+      {
+        "dateISO": "2027-01-13",
+        "series": "guide-30",
+        "seq": 1,
+        "title": "الكوليسترول"
+      },
+      {
+        "dateISO": "2027-01-14",
+        "series": "guide-30",
+        "seq": 2,
+        "title": "جلطة الأوردة العميقة"
+      },
+      {
+        "dateISO": "2027-01-15",
+        "series": "guide-30",
+        "seq": 3,
+        "title": "تورم الساقين"
+      },
+      {
+        "dateISO": "2027-01-16",
+        "series": "guide-30",
+        "seq": 4,
+        "title": "مضاعفات السكري"
+      },
+      {
+        "dateISO": "2027-01-17",
+        "series": "guide-30",
+        "seq": 5,
+        "title": "أنيميا نقص الحديد"
+      },
+      {
+        "dateISO": "2027-01-18",
+        "series": "guide-30",
+        "seq": 6,
+        "title": "الدرن"
+      },
+      {
+        "dateISO": "2027-01-19",
+        "series": "guide-30",
+        "seq": 7,
+        "title": "ألم أسفل الظهر وعرق النسا"
+      },
+      {
+        "dateISO": "2027-01-20",
+        "series": "guide-30",
+        "seq": 8,
+        "title": "الفتق"
+      },
+      {
+        "dateISO": "2027-01-21",
+        "series": "guide-30",
+        "seq": 9,
+        "title": "البواسير"
+      },
+      {
+        "dateISO": "2027-01-22",
+        "series": "guide-30",
+        "seq": 10,
+        "title": "الإسهال والنزلة المعوية"
+      },
+      {
+        "dateISO": "2027-01-23",
+        "series": "guide-30",
+        "seq": 11,
+        "title": "الإمساك"
+      },
+      {
+        "dateISO": "2027-03-13",
+        "series": "guide-30",
+        "seq": 12,
+        "title": "الدوالي"
+      },
+      {
+        "dateISO": "2027-03-14",
+        "series": "guide-30",
+        "seq": 13,
+        "title": "النفق الرسغي"
+      },
+      {
+        "dateISO": "2027-03-15",
+        "series": "guide-30",
+        "seq": 14,
+        "title": "الأكزيما والصدفية"
+      },
+      {
+        "dateISO": "2027-03-16",
+        "series": "guide-30",
+        "seq": 15,
+        "title": "الجدري المائي والحصبة"
+      },
+      {
+        "dateISO": "2027-03-17",
+        "series": "guide-30",
+        "seq": 16,
+        "title": "الديدان الدبوسية"
+      },
+      {
+        "dateISO": "2027-03-18",
+        "series": "guide-30",
+        "seq": 17,
+        "title": "هشاشة العظام"
+      },
+      {
+        "dateISO": "2027-03-19",
+        "series": "guide-30",
+        "seq": 18,
+        "title": "آلام الدورة الشهرية"
+      },
+      {
+        "dateISO": "2027-03-20",
+        "series": "first-aid-29",
+        "seq": 1
+      },
+      {
+        "dateISO": "2027-03-21",
+        "series": "first-aid-29",
+        "seq": 2
+      },
+      {
+        "dateISO": "2027-03-22",
+        "series": "first-aid-29",
+        "seq": 3
+      },
+      {
+        "dateISO": "2027-03-23",
+        "series": "first-aid-29",
+        "seq": 4
+      },
+      {
+        "dateISO": "2027-03-24",
+        "series": "first-aid-29",
+        "seq": 5
+      },
+      {
+        "dateISO": "2027-03-25",
+        "series": "first-aid-29",
+        "seq": 6
+      },
+      {
+        "dateISO": "2027-03-26",
+        "series": "first-aid-29",
+        "seq": 7
+      },
+      {
+        "dateISO": "2027-03-27",
+        "series": "first-aid-29",
+        "seq": 8
+      },
+      {
+        "dateISO": "2027-03-28",
+        "series": "first-aid-29",
+        "seq": 9
+      },
+      {
+        "dateISO": "2027-03-29",
+        "series": "first-aid-29",
+        "seq": 10
+      },
+      {
+        "dateISO": "2027-03-30",
+        "series": "first-aid-29",
+        "seq": 11
+      },
+      {
+        "dateISO": "2027-03-31",
+        "series": "first-aid-29",
+        "seq": 12
+      },
+      {
+        "dateISO": "2027-04-01",
+        "series": "first-aid-29",
+        "seq": 13
+      },
+      {
+        "dateISO": "2027-04-02",
+        "series": "first-aid-29",
+        "seq": 14
+      },
+      {
+        "dateISO": "2027-04-03",
+        "series": "first-aid-29",
+        "seq": 15
+      },
+      {
+        "dateISO": "2027-04-04",
+        "series": "first-aid-29",
+        "seq": 16
+      },
+      {
+        "dateISO": "2027-04-05",
+        "series": "first-aid-29",
+        "seq": 17
+      },
+      {
+        "dateISO": "2027-04-06",
+        "series": "first-aid-29",
+        "seq": 18
+      },
+      {
+        "dateISO": "2027-04-07",
+        "series": "first-aid-29",
+        "seq": 19
+      },
+      {
+        "dateISO": "2027-04-08",
+        "series": "first-aid-29",
+        "seq": 20
+      },
+      {
+        "dateISO": "2027-04-09",
+        "series": "first-aid-29",
+        "seq": 21
+      },
+      {
+        "dateISO": "2027-04-10",
+        "series": "first-aid-29",
+        "seq": 22
+      },
+      {
+        "dateISO": "2027-04-11",
+        "series": "first-aid-29",
+        "seq": 23
+      },
+      {
+        "dateISO": "2027-04-12",
+        "series": "first-aid-29",
+        "seq": 24
+      },
+      {
+        "dateISO": "2027-04-13",
+        "series": "first-aid-29",
+        "seq": 25
+      },
+      {
+        "dateISO": "2027-04-14",
+        "series": "first-aid-29",
+        "seq": 26
+      },
+      {
+        "dateISO": "2027-04-15",
+        "series": "first-aid-29",
+        "seq": 27
+      },
+      {
+        "dateISO": "2027-04-16",
+        "series": "first-aid-29",
+        "seq": 28
+      },
+      {
+        "dateISO": "2027-04-17",
+        "series": "first-aid-29",
+        "seq": 29
+      },
+      {
+        "dateISO": "2027-04-18",
+        "series": "organs-13",
+        "seq": 1
+      },
+      {
+        "dateISO": "2027-04-19",
+        "series": "organs-13",
+        "seq": 2
+      },
+      {
+        "dateISO": "2027-04-20",
+        "series": "organs-13",
+        "seq": 3
+      },
+      {
+        "dateISO": "2027-04-21",
+        "series": "organs-13",
+        "seq": 4
+      },
+      {
+        "dateISO": "2027-04-22",
+        "series": "organs-13",
+        "seq": 5
+      },
+      {
+        "dateISO": "2027-04-23",
+        "series": "organs-13",
+        "seq": 6
+      },
+      {
+        "dateISO": "2027-04-24",
+        "series": "organs-13",
+        "seq": 7
+      },
+      {
+        "dateISO": "2027-04-25",
+        "series": "organs-13",
+        "seq": 8
+      },
+      {
+        "dateISO": "2027-04-26",
+        "series": "organs-13",
+        "seq": 9
+      },
+      {
+        "dateISO": "2027-04-27",
+        "series": "organs-13",
+        "seq": 10
+      },
+      {
+        "dateISO": "2027-04-28",
+        "series": "organs-13",
+        "seq": 11
+      },
+      {
+        "dateISO": "2027-04-29",
+        "series": "organs-13",
+        "seq": 12
+      },
+      {
+        "dateISO": "2027-04-30",
+        "series": "organs-13",
+        "seq": 13
+      }
     ]
   }
 }
