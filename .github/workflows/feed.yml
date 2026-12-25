@@ -30,6 +30,8 @@ jobs:
       - name: build feed (self-checked RSS 2.0)
         run: python3 tools/build_feed.py
       - name: commit feed if changed
+        # paused 2026-12-25: an external RSS bot reposts every feed change to the Telegram channel
+        if: ${{ false }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
