@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>برنامج إدارة محلك — كاشير ومخزون وطلبات أونلاين</title>
+<meta name="description" content="برنامج إدارة محلات جاهز: كاشير، أصناف وأسعار، مخزون، تقارير، وصفحة طلب أونلاين للعملاء. نسخة للكافيهات ونسخة لمحلات الملابس. تجربة أسبوع مجانًا.">
+<meta property="og:title" content="برنامج إدارة محلك — جاهز من النهاردة">
+<meta property="og:description" content="كاشير، مخزون، تقارير، وطلبات أونلاين في مكان واحد. نسخة كافيه ونسخة ملابس، بتتثبت على الموبايل.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d1117'/%3E%3Cpath d='M18 44V20h6l8 12 8-12h6v24h-6V31l-8 11-8-11v13z' fill='%23d4a537'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --ink:#0d1117; --ink2:#161d28; --gold:#d4a537; --gold-soft:#f4e6c3;
+    --mixo:#f5871f; --mixo-dark:#b45c07; --shahin:#c8a951; --shahin-dark:#8d7320;
+    --bg:#fbfaf7; --card:#ffffff; --line:#e9e5dc; --text:#1b1f27; --muted:#6b7280; --ok:#1b7f5a;
+    --shadow:0 1px 2px rgba(16,24,40,.04), 0 12px 32px -12px rgba(16,24,40,.14);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:"Segoe UI",Tahoma,"Noto Naskh Arabic",Arial,sans-serif;
+    line-height:1.85; -webkit-font-smoothing:antialiased;
+  }
+  a{color:inherit}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    padding:14px 26px;border-radius:999px;font-weight:700;font-size:17px;
+    text-decoration:none;border:0;cursor:pointer;transition:.15s ease;
+  }
+  .btn-wa{background:#25d366;color:#062b14;box-shadow:0 10px 24px -10px rgba(37,211,102,.9)}
+  .btn-wa:hover{transform:translateY(-1px)}
+  .btn-ghost{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.45)}
+  .btn-ghost:hover{border-color:#fff}
+  .btn-dark{background:var(--ink);color:#fff}
+
+  /* header */
+  header{position:sticky;top:0;z-index:50;background:rgba(13,17,23,.92);backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,.08)}
+  .nav{display:flex;align-items:center;justify-content:space-between;height:64px}
+  .brand{display:flex;align-items:center;gap:10px;color:#fff;font-weight:800;font-size:19px;text-decoration:none;letter-spacing:.2px}
+  .brand span.dot{width:10px;height:10px;border-radius:50%;background:var(--gold);display:inline-block}
+  .nav .mini{font-size:15px;padding:9px 18px}
+
+  /* hero */
+  .hero{background:radial-gradient(1200px 500px at 80% -10%,#223047 0%,transparent 60%),linear-gradient(160deg,#0d1117 0%,#141b26 100%);color:#fff;padding:64px 0 72px;position:relative;overflow:hidden}
+  .hero:after{content:"";position:absolute;inset:auto -10% -60% -10%;height:220px;background:radial-gradient(closest-side,rgba(212,165,55,.22),transparent)}
+  .hero h1{font-size:clamp(30px,5.2vw,52px);line-height:1.3;margin:0 0 18px;font-weight:800;letter-spacing:-.3px}
+  .hero h1 em{font-style:normal;color:var(--gold)}
+  .hero p.lead{font-size:clamp(17px,2.4vw,20px);color:#cfd6e2;max-width:640px;margin:0 0 30px}
+  .hero .cta{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:26px}
+  .chips{display:flex;gap:10px;flex-wrap:wrap;color:#aeb8c7;font-size:14px}
+  .chips i{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);padding:6px 12px;border-radius:999px;font-style:normal}
+
+  section{padding:64px 0}
+  section.tight{padding:44px 0}
+  h2{font-size:clamp(24px,3.4vw,34px);margin:0 0 10px;letter-spacing:-.2px}
+  .sub{color:var(--muted);font-size:17px;margin:0 0 34px;max-width:680px}
+
+  .grid{display:grid;gap:18px}
+  .g4{grid-template-columns:repeat(4,1fr)}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .g2{grid-template-columns:repeat(2,1fr)}
+  @media(max-width:900px){.g4{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:1fr}.g2{grid-template-columns:1fr}}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:var(--shadow)}
+  .card h3{margin:12px 0 6px;font-size:19px}
+  .card p{margin:0;color:#4b5563;font-size:15.5px}
+  .ic{width:46px;height:46px;border-radius:13px;display:grid;place-items:center;font-size:22px;background:#f6f1e3;border:1px solid #efe6cf}
+
+  .take{background:#fff;border:1px solid var(--line);border-radius:20px;padding:8px 26px;box-shadow:var(--shadow)}
+  .take ul{list-style:none;margin:0;padding:0;columns:2;column-gap:38px}
+  @media(max-width:760px){.take ul{columns:1}}
+  .take li{padding:13px 0;border-bottom:1px dashed #eee8db;font-size:16px;break-inside:avoid}
+  .take li:before{content:"✓";color:var(--ok);font-weight:900;margin-inline-end:10px}
+  .take li:last-child{border-bottom:0}
+
+  /* product cards */
+  .prod{border-radius:22px;overflow:hidden;border:1px solid var(--line);background:#fff;box-shadow:var(--shadow);display:flex;flex-direction:column}
+  .prod .top{padding:26px;color:#fff;position:relative}
+  .prod.mixo .top{background:linear-gradient(150deg,#1b2a1f,#0f1a13)}
+  .prod.shahin .top{background:linear-gradient(150deg,#1a1712,#0b0a08)}
+  .prod .logo{font-size:26px;font-weight:800;letter-spacing:.5px;margin-bottom:4px}
+  .prod.mixo .logo{color:#f5a04a}
+  .prod.shahin .logo{color:var(--shahin);font-family:Georgia,serif}
+  .prod .tag{font-size:13.5px;color:rgba(255,255,255,.72)}
+  .prod .body{padding:22px 26px 26px;display:flex;flex-direction:column;gap:14px;flex:1}
+  .prod .body p{margin:0;color:#4b5563;font-size:15.5px}
+  .prod .link{margin-top:auto;font-weight:700;text-decoration:none;font-size:15.5px}
+  .prod.mixo .link{color:var(--mixo-dark)}
+  .prod.shahin .link{color:var(--shahin-dark)}
+
+  /* gallery */
+  .shots{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  @media(max-width:900px){.shots{grid-template-columns:1fr;max-width:420px;margin:0 auto}}
+  .shot{background:#0d1117;border-radius:22px;padding:8px;box-shadow:var(--shadow)}
+  .shot img{width:100%;display:block;border-radius:16px}
+  .shot .cap{color:#9aa4b2;font-size:13px;text-align:center;padding:8px 4px 4px}
+
+  /* steps */
+  .steps{counter-reset:s;display:grid;gap:16px;grid-template-columns:repeat(3,1fr)}
+  @media(max-width:800px){.steps{grid-template-columns:1fr}}
+  .step{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px;position:relative;box-shadow:var(--shadow)}
+  .step:before{counter-increment:s;content:counter(s);position:absolute;top:-16px;inset-inline-start:24px;width:34px;height:34px;border-radius:50%;background:var(--ink);color:var(--gold);display:grid;place-items:center;font-weight:800}
+  .step h3{margin:8px 0 6px;font-size:18px}
+  .step p{margin:0;color:#4b5563;font-size:15.5px}
+
+  /* pricing */
+  .plans{display:grid;grid-template-columns:repeat(2,1fr);gap:20px;align-items:stretch}
+  @media(max-width:860px){.plans{grid-template-columns:1fr}}
+  .plan{background:#fff;border:1px solid var(--line);border-radius:22px;padding:30px;box-shadow:var(--shadow);display:flex;flex-direction:column}
+  .plan.feature{border:2px solid var(--gold);position:relative}
+  .plan .flag{position:absolute;top:-14px;inset-inline-start:26px;background:var(--gold);color:#231a02;font-size:12.5px;font-weight:800;padding:5px 14px;border-radius:999px}
+  .plan h3{margin:0 0 4px;font-size:21px}
+  .plan .who{color:var(--muted);font-size:14.5px;margin:0 0 18px}
+  .price{display:flex;align-items:baseline;gap:8px;margin:0 0 4px}
+  .price b{font-size:38px;letter-spacing:-1px}
+  .price small{color:var(--muted);font-size:15px}
+  .plan .month{color:#4b5563;font-size:15px;margin:0 0 20px}
+  .plan ul{list-style:none;padding:0;margin:0 0 24px;flex:1}
+  .plan li{padding:9px 0;font-size:15.5px;color:#374151;border-bottom:1px dashed #f0ece2}
+  .plan li:before{content:"•";color:var(--gold);font-weight:900;margin-inline-end:10px}
+  .plan li:last-child{border-bottom:0}
+  .note{background:var(--gold-soft);border:1px solid #e8d8a8;border-radius:16px;padding:18px 22px;font-size:15.5px;margin-top:22px}
+  .note b{color:#6b520e}
+
+  /* faq */
+  details{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 20px;margin-bottom:12px;box-shadow:var(--shadow)}
+  details summary{cursor:pointer;font-weight:700;font-size:16.5px;list-style:none}
+  details summary::-webkit-details-marker{display:none}
+  details summary:after{content:"+";float:left;color:var(--gold);font-weight:900}
+  details[open] summary:after{content:"−"}
+  details p{margin:12px 0 0;color:#4b5563;font-size:15.5px}
+
+  .final{background:linear-gradient(160deg,#0d1117,#1a2333);color:#fff;border-radius:26px;padding:52px 32px;text-align:center}
+  .final h2{color:#fff}
+  .final p{color:#c6cfdb;max-width:560px;margin:0 auto 28px}
+  footer{padding:34px 0 90px;color:var(--muted);font-size:14px;text-align:center}
+  footer a{color:var(--muted)}
+
+  .mobilebar{position:fixed;inset-inline:0;bottom:0;z-index:60;padding:10px 14px;background:rgba(255,255,255,.94);border-top:1px solid var(--line);backdrop-filter:blur(8px);display:none}
+  .mobilebar .btn{width:100%}
+  @media(max-width:760px){.mobilebar{display:block} footer{padding-bottom:110px}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="#top"><span class="dot"></span> برنامج محلك</a>
+    <a class="btn btn-wa mini" href="https://wa.me/201015621382?text=%D8%A3%D9%87%D9%84%D8%A7%D9%8B%D8%8C+%D8%B4%D9%81%D8%AA+%D8%B5%D9%81%D8%AD%D8%A9+%D8%A8%D8%B1%D9%86%D8%A7%D9%85%D8%AC+%D8%A5%D8%AF%D8%A7%D8%B1%D8%A9+%D8%A7%D9%84%D9%85%D8%AD%D9%84+%D9%88%D8%B9%D8%A7%D9%8A%D8%B2+%D8%A3%D8%B9%D8%B1%D9%81+%D8%A3%D9%83%D8%AA%D8%B1" target="_blank" rel="noopener">واتساب</a>
+  </div>
+</header>
+
+<main id="top">
+
+<section class="hero">
+  <div class="wrap">
+    <h1>محلك بقى بيدير نفسه<br><em>كاشير ومخزون وطلبات</em> في مكان واحد</h1>
+    <p class="lead">برنامج جاهز ومجرَّب: تبيع منه، تعرف مخزونك، تشوف شغلك بالأرقام، وتستقبل طلبات العملاء على لينك خاص بمحلك — بدل ما الطلبات تتوه في الواتساب.</p>
+    <div class="cta">
+      <a class="btn btn-wa" href="https://wa.me/201015621382?text=%D8%A3%D9%87%D9%84%D8%A7%D9%8B%D8%8C+%D8%B4%D9%81%D8%AA+%D8%B5%D9%81%D8%AD%D8%A9+%D8%A8%D8%B1%D9%86%D8%A7%D9%85%D8%AC+%D8%A5%D8%AF%D8%A7%D8%B1%D8%A9+%D8%A7%D9%84%D9%85%D8%AD%D9%84+%D9%88%D8%B9%D8%A7%D9%8A%D8%B2+%D8%A3%D8%B9%D8%B1%D9%81+%D8%A3%D9%83%D8%AA%D8%B1" target="_blank" rel="noopener">كلّمنا على واتساب</a>
+      <a class="btn btn-ghost" href="#plans">السعر والباقات</a>
+    </div>
+    <div class="chips">
+      <i>📱 بيتثبت على الآيفون والأندرويد</i>
+      <i>🧾 كاشير في ٣ خطوات</i>
+      <i>📦 مخزون ينقص لوحده</i>
+      <i>🛒 صفحة طلب للعميل</i>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>المشاكل اللي بيقفلها</h2>
+    <p class="sub">كل محل صغير عنده نفس الأربع مشاكل. البرنامج بيحلها من أول يوم.</p>
+    <div class="grid g4">
+      <div class="card">
+        <div class="ic">⏱️</div>
+        <h3>الشغل بقى أسرع</h3>
+        <p>تختار الصنف والمقاس، تاخد الفلوس، وتطلع فاتورة. الحساب آخر اليوم بيطلع لوحده بدل الدفتر.</p>
+      </div>
+      <div class="card">
+        <div class="ic">📦</div>
+        <h3>المخزون مظبوط</h3>
+        <p>كل بيعة بتنقص من المخزون تلقائيًا، وتوصلك تنبيه لما صنف أو مقاس يخلص قبل ما العميل يطلبه.</p>
+      </div>
+      <div class="card">
+        <div class="ic">💬</div>
+        <h3>الطلبات في مكان واحد</h3>
+        <p>لينك للمحل، العميل يختار ويكتب اسمه ورقمه، والطلب ينزلك بإشعار — مفيش رسايل ضايعة.</p>
+      </div>
+      <div class="card">
+        <div class="ic">📊</div>
+        <h3>تعرف شغلك بالأرقام</h3>
+        <p>مبيعات اليوم، عدد الفواتير، متوسط الفاتورة، أفضل الأصناف، وتقرير شهري بكل حاجة.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="tight" style="background:#fff;border-block:1px solid var(--line)">
+  <div class="wrap">
+    <h2>إيه اللي بتاخده بالظبط</h2>
+    <p class="sub">كل ده جوه البرنامج، من غير أي إضافات مدفوعة.</p>
+    <div class="take">
+      <ul>
+        <li>كاشير كامل: صنف + مقاس/لون + كمية + فاتورة</li>
+        <li>أصناف وأسعار بترتبها بنفسك في أي وقت</li>
+        <li>مخزون لكل صنف ولكل مقاس، وتنبيه نقص</li>
+        <li>صفحة طلب أونلاين للعميل بدون تسجيل</li>
+        <li>إشعار فوري على موبايلك مع كل طلب جديد</li>
+        <li>متابعة حالة الطلب: جديد ← بيتجهز ← جاهز ← تم التسليم</li>
+        <li>تقارير: مبيعات اليوم، أفضل الأصناف، مين باع إيه</li>
+        <li>مستخدمين بصلاحيات (مدير / كاشير / عامل)</li>
+        <li>تركيب على شاشة الموبايل أو الكمبيوتر</li>
+        <li>إدخال أصنافك وصورك مرة واحدة، وبتعدّلها بنفسك بعدين</li>
+        <li>دعم على واتساب، وأي تعديل في الشكل على اسم محلك</li>
+        <li>نسخة احتياطية من بياناتك</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>نسختين جاهزين — مش حاجة من الصفر</h2>
+    <p class="sub">البرنامج مبني وشغال فعلاً على محلين. بنجهز لك نسختك بنفس الفكرة وباسم محلك ولونك.</p>
+    <div class="grid g2">
+      <div class="prod mixo">
+        <div class="top">
+          <div class="logo">mixō</div>
+          <div class="tag">juices &amp; Ice cream &amp; Coffee — نسخة الكافيهات والمحلات اللي بتبيع مشروبات وحلويات</div>
+        </div>
+        <div class="body">
+          <p>أصناف بأكثر من سعر حسب الحجم، مخزون بيتحرك مع كل بيعة، وشاشة كاشير سريعة وقت الزحمة. صفحة طلب للعميل (استلام من المحل أو توصيل) بدون ما يسجّل.</p>
+          <a class="link" href="https://drbahr55.github.io/mixo/" target="_blank" rel="noopener">شوف نسخة الكافيه ›</a>
+        </div>
+      </div>
+      <div class="prod shahin">
+        <div class="top">
+          <div class="logo">SHAHIN</div>
+          <div class="tag">Style Starts Here — نسخة محلات الملابس</div>
+        </div>
+        <div class="body">
+          <p>مقاسات وألوان ومخزون لكل مقاس، كود لكل صنف، بحث بالكود، وصفحة متجر للعميل فيها صور القطع الحقيقية وطلب على واتساب أو من المتجر.</p>
+          <a class="link" href="https://drbahr55.github.io/shahin/shop.html" target="_blank" rel="noopener">شوف نسخة الملابس ›</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="tight" style="background:#fff;border-block:1px solid var(--line)">
+  <div class="wrap">
+    <h2>شاشات من البرنامج</h2>
+    <p class="sub">صور حقيقية من نسخة الملابس الشغالة دلوقتي على محلات فعلية.</p>
+    <div class="shots">
+      <div class="shot"><img src="screen-home.png" alt="شاشة البداية في البرنامج" loading="lazy"><div class="cap">شاشة البداية: مبيعات اليوم والفواتير والأصناف</div></div>
+      <div class="shot"><img src="screen-cashier.png" alt="شاشة البيع والأصناف" loading="lazy"><div class="cap">البيع: أصناف ومقاسات وأسعار وأكواد</div></div>
+      <div class="shot"><img src="screen-store.png" alt="صفحة المتجر للعميل" loading="lazy"><div class="cap">صفحة المتجر اللي العميل بيفتحها</div></div>
+    </div>
+  </div>
+</section>
+
+<section class="tight" style="background:#fff;border-block:1px solid var(--line)">
+  <div class="wrap">
+    <h2>إزاي العميل بيطلب</h2>
+    <p class="sub">٣ خطوات، من غير ما يحمّل حاجة ومن غير ما يسجّل.</p>
+    <div class="steps">
+      <div class="step">
+        <h3>يفتح لينك المحل</h3>
+        <p>تلاقيه على صفحتك وفي حالتك، وبيتثبت على شاشته زي أي تطبيق.</p>
+      </div>
+      <div class="step">
+        <h3>يختار ويكتب اسمه ورقمه</h3>
+        <p>الصنف والمقاس والكمية. استلام من المحل أو توصيل.</p>
+      </div>
+      <div class="step">
+        <h3>الطلب ينزلك بإشعار</h3>
+        <p>تشوفه في شاشة الطلبات وتغيّر حالته لحد التسليم.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="plans">
+  <div class="wrap">
+    <h2>السعر</h2>
+    <p class="sub">مرة واحدة للتركيب، وبعدها شهري ثابت. مفيش نسبة على مبيعاتك ومفيش رسوم على الفواتير.</p>
+    <div class="plans">
+      <div class="plan">
+        <h3>باقة الكاشير</h3>
+        <p class="who">للمحل اللي عايز يظبط الحساب والمخزون</p>
+        <div class="price"><b>1,500</b><small>جنيه مرة واحدة</small></div>
+        <p class="month">+ 200 جنيه شهريًا</p>
+        <ul>
+          <li>كاشير وأصناف وأسعار</li>
+          <li>مخزون وتنبيه نقص</li>
+          <li>تقارير يومية وشهرية</li>
+          <li>مستخدمين بصلاحيات</li>
+          <li>تركيب على الموبايل/الكمبيوتر</li>
+          <li>دعم على واتساب</li>
+        </ul>
+        <a class="btn btn-dark" href="https://wa.me/201015621382?text=%D8%A3%D9%87%D9%84%D8%A7%D9%8B%D8%8C+%D8%B4%D9%81%D8%AA+%D8%B5%D9%81%D8%AD%D8%A9+%D8%A8%D8%B1%D9%86%D8%A7%D9%85%D8%AC+%D8%A5%D8%AF%D8%A7%D8%B1%D8%A9+%D8%A7%D9%84%D9%85%D8%AD%D9%84+%D9%88%D8%B9%D8%A7%D9%8A%D8%B2+%D8%A3%D8%B9%D8%B1%D9%81+%D8%A3%D9%83%D8%AA%D8%B1" target="_blank" rel="noopener">اطلب الباقة</a>
+      </div>
+      <div class="plan feature">
+        <span class="flag">الأكثر طلبًا</span>
+        <h3>كاشير + متجر أونلاين</h3>
+        <p class="who">للمحل اللي عايز طلبات من بره المحل</p>
+        <div class="price"><b>2,500</b><small>جنيه مرة واحدة</small></div>
+        <p class="month">+ 300 جنيه شهريًا</p>
+        <ul>
+          <li>كل حاجة في باقة الكاشير</li>
+          <li>صفحة طلب/متجر بلينك خاص بمحلك</li>
+          <li>إشعار فوري مع كل طلب جديد</li>
+          <li>متابعة حالة الطلب للعميل</li>
+          <li>إشعار العملاء بأي صنف جديد</li>
+          <li>شكل الصفحة باسمك ولونك وصورك</li>
+        </ul>
+        <a class="btn btn-wa" href="https://wa.me/201015621382?text=%D8%A3%D9%87%D9%84%D8%A7%D9%8B%D8%8C+%D8%B4%D9%81%D8%AA+%D8%B5%D9%81%D8%AD%D8%A9+%D8%A8%D8%B1%D9%86%D8%A7%D9%85%D8%AC+%D8%A5%D8%AF%D8%A7%D8%B1%D8%A9+%D8%A7%D9%84%D9%85%D8%AD%D9%84+%D9%88%D8%B9%D8%A7%D9%8A%D8%B2+%D8%A3%D8%B9%D8%B1%D9%81+%D8%A3%D9%83%D8%AA%D8%B1" target="_blank" rel="noopener">اطلب الباقة</a>
+      </div>
+    </div>
+    <div class="note">
+      <b>تجربة أسبوع مجانًا:</b> بنجهز البرنامج على أصناف محلك، تجربه أسبوع كامل من غير أي دفع، ولو مش عاجبك مفيش أي التزام. <br>
+      <b>عرض التأسيس:</b> أول ٣ محلات — سعر التركيب 1,500 جنيه للباقة الكاملة، وأول شهر مجانًا.
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>أسئلة بتتكرر</h2>
+    <details><summary>أنا مش بتاع كمبيوتر، هعرف أستخدمه؟</summary><p>البرنامج زيه زي أي تطبيق على الموبايل: تفتح، تدوس على الصنف، تاخد الفلوس. بنجهز الأصناف معاك، وبندربك واللي بيشتغل معاك في نفس اليوم.</p></details>
+    <details><summary>محتاج أشتري جهاز أو كاشير جديد؟</summary><p>لأ. بيشتغل على الموبايل أو اللابتوب اللي عندك. لو حبيت تضيف قارئ باركود أو طابعة، بنقولهالك قبل الشراء.</p></details>
+    <details><summary>بيشتغل على أكتر من موبايل؟</summary><p>أيوه، وتقدر تحدد لكل واحد صلاحيات: المدير يشوف كل حاجة، والكاشير يبيع بس.</p></details>
+    <details><summary>البيانات بتاعتي بتتحفظ فين؟</summary><p>على قاعدة بيانات سحابية محمية، وبتشوفها في أي وقت من حسابك. مش بتضيع لو الموبايل باظ.</p></details>
+    <details><summary>الشهري ده على إيه؟</summary><p>على استضافة البرنامج والبيانات، التحديثات، والدعم على واتساب. مفيش نسبة على مبيعاتك.</p></details>
+    <details><summary>ينفع أدفع مرة واحدة بس؟</summary><p>تقدر تدفع سنة كاملة مقدمًا وتاخد شهرين مجانًا. الإلغاء في أي وقت، وبنطلّع لك نسخة من بياناتك.</p></details>
+  </div>
+</section>
+
+<section class="tight">
+  <div class="wrap">
+    <div class="final">
+      <h2>عايز تشوفه على أصناف محلك؟</h2>
+      <p>ابعتلي اسم محلك ونوعه، وأنا أجهز لك نسخة تجريبية أسبوع مجانًا — تشوف بعينك قبل أي دفع.</p>
+      <a class="btn btn-wa" href="https://wa.me/201015621382?text=%D8%A3%D9%87%D9%84%D8%A7%D9%8B%D8%8C+%D8%B4%D9%81%D8%AA+%D8%B5%D9%81%D8%AD%D8%A9+%D8%A8%D8%B1%D9%86%D8%A7%D9%85%D8%AC+%D8%A5%D8%AF%D8%A7%D8%B1%D8%A9+%D8%A7%D9%84%D9%85%D8%AD%D9%84+%D9%88%D8%B9%D8%A7%D9%8A%D8%B2+%D8%A3%D8%B9%D8%B1%D9%81+%D8%A3%D9%83%D8%AA%D8%B1" target="_blank" rel="noopener">كلّمنا على واتساب</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    برنامج إدارة محلات — كاشير، مخزون، تقارير، وطلبات أونلاين.<br>
+    شغال على الموبايل والكمبيوتر · الدعم على واتساب
+  </div>
+</footer>
+</main>
+
+<div class="mobilebar">
+  <a class="btn btn-wa" href="https://wa.me/201015621382?text=%D8%A3%D9%87%D9%84%D8%A7%D9%8B%D8%8C+%D8%B4%D9%81%D8%AA+%D8%B5%D9%81%D8%AD%D8%A9+%D8%A8%D8%B1%D9%86%D8%A7%D9%85%D8%AC+%D8%A5%D8%AF%D8%A7%D8%B1%D8%A9+%D8%A7%D9%84%D9%85%D8%AD%D9%84+%D9%88%D8%B9%D8%A7%D9%8A%D8%B2+%D8%A3%D8%B9%D8%B1%D9%81+%D8%A3%D9%83%D8%AA%D8%B1" target="_blank" rel="noopener">كلّمنا على واتساب</a>
+</div>
+
+</body>
+</html>
